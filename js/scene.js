@@ -1,0 +1,171 @@
+// 3D 화면 전체를 묶는 파일. 약속된 함수는 docs/ARCHITECTURE.md의 scene.js 항목 참고.
+// setViewport({bottom, top}): 위쪽 순위판과 아래쪽 버튼 판 사이의 빈 띠에 장면을 맞춘다.
+// 추가 기능(선택): scene.pause(true) → 그리기만 멈춤, scene.lost → 그래픽 장치가 끊긴 상태인지
+import * as THREE from "./vendor/three.module.min.js";
+import { MAX_PLAYERS } from "./config.js";
+import { Characters } from "./scene/characters.js";
+import { Director } from "./scene/cameras.js";
+import { Effects } from "./scene/effects.js";
+import { Tags } from "./scene/tags.js";
+import { World } from "./scene/world.js";
+
+const DPR_CAP = [1, 1.5, 2];
+// 화질 0, 1, 2의 선수 모형: near(m)보다 가까우면 자세한 몸(최대 cap명), shade(m)보다 가까우면 달리는 모양 그림자
+const LOD_RACE = [{ near: 0, cap: 0, shade: 0 }, { near: 6, cap: 5, shade: 15 }, { near: 12, cap: 18, shade: 70 }];
+const LOD_CALM = [{ near: 4, cap: 4, shade: 0 }, { near: 10, cap: 10, shade: 24 }, { near: 16, cap: 24, shade: 70 }];
+const TITLE_RUNNERS = Array.from({ length: 14 }, (_, i) => i);
+const FONT_SAMPLE = "행정초등학교 나0123456789mSTARTFINISH";
+
+function openRenderer(canvas) {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, alpha: false, powerPreference: "high-performance" });
+  } catch {
+    const e = new Error("이 기기에서는 3D 화면을 열 수 없어요."); e.code = "no-webgl"; throw e;
+  }
+}
+
+export function createScene(canvas) {
+  const renderer = openRenderer(canvas);
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.info.autoReset = true;
+
+  const scene = new THREE.Scene();
+  const world = new World(scene);
+  const ch = new Characters(scene, world.sun);
+  const fx = new Effects(scene, ch);
+  const tags = new Tags(scene, ch);
+  const director = new Director(ch);
+
+  let mode = "title", quality = 1, hudTop = 0, bottom = 0, roster = new Map(), myIdx = -1;
+  let lost = false, paused = false, width = 0, height = 0, ratio = 0, entrantKey = -1;
+  const seats = []; // 로스터에 있는 idx (작은 번호부터)
+
+  // 그래픽 장치가 끊겼다 돌아와도 게임은 계속된다(three.js가 자원을 다시 올린다)
+  const onLost = (e) => { e.preventDefault(); lost = true; };
+  const onRestored = () => { lost = false; width = 0; };
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+
+  function loadFonts() {
+    if (!document.fonts?.load) return;
+    let text = FONT_SAMPLE; for (const p of roster.values()) text += p.name;
+    document.fonts.load("40px Jua", text).then((faces) => {
+      if (!faces.length) return;
+      if (!loadFonts.done) { loadFonts.done = true; world.redrawText(); ch.bibTex.redraw(); }
+      tags.setRoster(roster, myIdx, true);
+    }).catch(() => {}); // 글꼴이 없으면 기본 글꼴 그대로
+  }
+
+  /** 지금 화면에 서 있어야 할 선수 목록 */
+  function refreshPresent(x) {
+    if (mode === "title") return ch.setPresent(TITLE_RUNNERS);
+    if (mode === "lobby" || mode === "podium") ch.setPresent(seats.slice());
+    else {
+      const list = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) if (x && x[i] >= 0) list.push(i);
+      ch.setPresent(list);
+    }
+    if (mode === "podium") ch.layoutCrowd();
+    else ch.layout(ch.present, myIdx);
+  }
+
+  const racing = () => mode === "race" || mode === "watch";
+  function countEntrants(x) { let n = 0; for (let i = 0; i < x.length; i++) if (x[i] >= 0) n += i + 1 + 1000; return n; }
+
+  function resize() {
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, DPR_CAP[quality]);
+    if (w === width && h === height && r === ratio) return;
+    width = w; height = h; ratio = r;
+    renderer.setPixelRatio(r); renderer.setSize(w, h, false); director.resize(w, h);
+  }
+
+  // 선두 세 명 (완주자는 완주순, 그다음 거리순)
+  const top = [-1, -1, -1];
+  function ahead(a, b, x, finish) {
+    const fa = finish.get(a), fb = finish.get(b);
+    if (fa !== undefined || fb !== undefined) return fb === undefined || (fa !== undefined && fa < fb);
+    return x[a] > x[b];
+  }
+  function findTop(x, finish) {
+    top[0] = top[1] = top[2] = -1;
+    for (const i of ch.present) {
+      if (x[i] < 1 && !finish.has(i)) continue;
+      for (let k = 0; k < 3; k++) if (top[k] < 0 || ahead(i, top[k], x, finish)) {
+        for (let j = 2; j > k; j--) top[j] = top[j - 1];
+        top[k] = i; break;
+      }
+    }
+    tags.rankOf.fill(0);
+    for (let k = 0; k < 3; k++) if (top[k] >= 0) tags.rankOf[top[k]] = k + 1;
+    fx.leader = top[0];
+  }
+
+  ch.setQuality(quality); refreshPresent(null);
+
+  return {
+    setRoster(map, me) {
+      roster = map; myIdx = me ?? -1;
+      seats.length = 0; for (const i of map.keys()) if (i >= 0 && i < MAX_PLAYERS) seats.push(i);
+      seats.sort((a, b) => a - b);
+      ch.myIdx = mode === "title" ? -1 : myIdx;
+      tags.setRoster(roster, myIdx); loadFonts();
+      if (mode === "lobby" || mode === "podium") refreshPresent(null);
+      else entrantKey = -1;
+    },
+
+    setMode(next) {
+      if (next === mode) return;
+      const fromRace = mode === "race" || mode === "watch", toRace = next === "race" || next === "watch";
+      mode = next; director.setMode(next); entrantKey = -1;
+      if (next === "lobby" || (toRace && !fromRace)) ch.resetRace();
+      if (next !== "podium") { ch.clearPodium(); fx.setConfetti(false); world.rays.material.uniforms.uShow.value = 0; }
+      world.podium.visible = next === "podium"; tags.timer = 0; tags.alpha.fill(0);
+      if (!toRace) { refreshPresent(null); fx.leader = -1; tags.rankOf.fill(0); }
+      ch.myIdx = next === "title" ? -1 : myIdx;
+    },
+
+    update(dt, { x, v, finish }) {
+      dt = Math.min(0.1, Math.max(0, dt));
+      if (racing()) {
+        const key = countEntrants(x);
+        if (key !== entrantKey) { entrantKey = key; refreshPresent(x); }
+        findTop(x, finish);
+      }
+      resize();
+      ch.update(dt, mode, x, v, finish, director);
+      director.update(dt);
+      ch.sortByView(director.camera, (racing() ? LOD_RACE : LOD_CALM)[quality]);
+      fx.update(dt, mode, director); world.update(dt, director.pos);
+      tags.update(dt, director.camera, mode, width, height, bottom, hudTop);
+      const rays = world.rays.material.uniforms.uShow;
+      rays.value += ((mode === "podium" && director.stage === 3 ? 0.75 : 0) - rays.value) * Math.min(1, dt * 2.5);
+      if (!lost && !paused) renderer.render(scene, director.camera);
+    },
+
+    punch(power = 0.5) { director.punch(power); fx.punch(power); },
+
+    showPodium(ranking, stage) {
+      ch.setPodium(ranking, stage); director.setStage(stage);
+      tags.rankOf.fill(0); ranking.slice(0, 3).forEach((r, k) => { if (r && stage >= 3 - k) tags.rankOf[r.idx] = k + 1; });
+      if ((stage === 3) !== fx.confetti.visible) fx.setConfetti(stage === 3);
+      tags.timer = 0;
+    },
+
+    colorOf(idx) { return ch.looks[idx]?.shirt ?? "#888888"; },
+    setViewport({ bottom: b = 0, top: t = 0 }) { hudTop = t; bottom = b; director.setBand(t, b); },
+    setQuality(q) { quality = Math.max(0, Math.min(2, q | 0)); ch.setQuality(quality); world.setQuality(quality); width = 0; },
+    pause(on) { paused = on; },
+    get lost() { return lost; },
+    info() { return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+
+    dispose() {
+      world.gone = true;
+      canvas.removeEventListener("webglcontextlost", onLost); canvas.removeEventListener("webglcontextrestored", onRestored);
+      scene.traverse((o) => {
+        o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose();
+        if (o.material) { o.material.map?.dispose(); o.material.dispose(); }
+      });
+      ch.poseTex.dispose(); ch.lookTex.dispose(); tags.tex.dispose(); renderer.dispose();
+    },
+  };
+}

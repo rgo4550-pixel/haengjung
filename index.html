@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>행정초 달리기 왕</title>
+<meta name="description" content="버튼을 연타해서 달리는 행정초 실시간 달리기 게임">
+<meta name="theme-color" content="#3f2f4f">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="assets/emblem.webp" type="image/webp">
+<link rel="apple-touch-icon" href="assets/emblem.webp">
+<link rel="preload" href="assets/emblem.webp" as="image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="game">
+<div id="stage">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main id="app"></main>
+  <div id="tapHost"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <!-- 게임 파일을 읽는 동안 보이는 화면. ui.js가 준비되면 지운다 -->
+  <div id="boot" role="status"><img src="assets/emblem.webp" alt="" width="96" height="96"><p>불러오는 중</p></div>
+</div>
+<script>
+// 게임 파일을 못 읽었을 때 빈 화면 대신 안내를 보여준다
+(function () {
+  function fail() {
+    var b = document.getElementById("boot");
+    if (!b || b.querySelector("button")) return;
+    b.querySelector("p").textContent = "게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.";
+    var r = document.createElement("button");
+    r.className = "btn"; r.textContent = "다시 열기";
+    r.onclick = function () { location.reload(); };
+    b.appendChild(r);
+  }
+  window.addEventListener("error", function (e) {
+    var t = e.target;
+    if (!t || t === window || t.tagName === "SCRIPT") fail(); // 글꼴이나 그림 실패는 넘어간다
+  }, true);
+  window.addEventListener("unhandledrejection", fail);
+  setTimeout(fail, 20000);
+})();
+</script>
+<script type="module" src="js/main.js"></script>
+<noscript>자바스크립트를 켜야 게임을 할 수 있어요.</noscript>
+</body>
+</html>
