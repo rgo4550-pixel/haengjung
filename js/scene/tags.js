@@ -1,7 +1,7 @@
 // 머리 위 이름표. 이름을 그림 한 장에 모아 두고 보이는 몇 명만 한 번에 그린다.
 import * as THREE from "../vendor/three.module.min.js";
 import { MAX_PLAYERS } from "../config.js";
-import { FONT } from "./geo.js";
+import { FONT, roundRect } from "./geo.js";
 
 const CELL_W = 256, CELL_H = 64, COLS = 4, ROWS = 25, SHOW = 14; // 마지막 줄은 순위 배지
 const BADGE = 96;
@@ -78,7 +78,7 @@ void main(){ int i = int(aInfo.x + .5); vec4 r = texelFetch(uPose, ivec2(0, i), 
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = `36px ${FONT}`;
     const text = mine ? `나 · ${name}` : name, w = Math.min(CELL_W - 8, c.measureText(text).width + 34);
     c.fillStyle = mine ? "#ffe600" : "rgba(52,36,66,.82)";
-    c.beginPath(); c.roundRect(x + (CELL_W - w) / 2, y + 7, w, 50, 25); c.fill();
+    c.beginPath(); roundRect(c, x + (CELL_W - w) / 2, y + 7, w, 50, 25); c.fill();
     if (mine) { c.strokeStyle = "#3f2f4f"; c.lineWidth = 5; c.stroke(); }
     c.fillStyle = mine ? "#3f2f4f" : "#fff"; c.fillText(text, x + CELL_W / 2, y + 34, CELL_W - 36);
     this.width[idx] = w / CELL_W;

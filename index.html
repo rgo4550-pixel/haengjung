@@ -14,8 +14,40 @@
 <link rel="preload" href="assets/emblem.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<!-- 글꼴은 화면을 막지 않게 나중에 입힌다 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
+<!-- 느린 통신에서 파일을 한꺼번에 받도록 미리 알려 준다. js 파일을 추가하거나 지우면 여기도 고친다(빠뜨려도 동작은 한다) -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/vendor/three.module.min.js">
+<link rel="modulepreload" href="js/vendor/three.core.min.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/music.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/net/aggregator.js">
+<link rel="modulepreload" href="js/net/codec.js">
+<link rel="modulepreload" href="js/net/demo.js">
+<link rel="modulepreload" href="js/net/firebase-admin.js">
+<link rel="modulepreload" href="js/net/firebase.js">
+<link rel="modulepreload" href="js/net/interp.js">
+<link rel="modulepreload" href="js/net/util.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/scene/cameras.js">
+<link rel="modulepreload" href="js/scene/characters.js">
+<link rel="modulepreload" href="js/scene/effects.js">
+<link rel="modulepreload" href="js/scene/geo.js">
+<link rel="modulepreload" href="js/scene/looks.js">
+<link rel="modulepreload" href="js/scene/models.js">
+<link rel="modulepreload" href="js/scene/pose.js">
+<link rel="modulepreload" href="js/scene/props.js">
+<link rel="modulepreload" href="js/scene/tags.js">
+<link rel="modulepreload" href="js/scene/world.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js">
 </head>
 <body class="game">
 <div id="stage">

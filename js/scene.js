@@ -49,8 +49,11 @@ export function createScene(canvas) {
   function loadFonts() {
     if (!document.fonts?.load) return;
     let text = FONT_SAMPLE; for (const p of roster.values()) text += p.name;
+    if (loadFonts.drawn === text) return; // 접속 상태만 바뀐 것
     document.fonts.load("40px Jua", text).then((faces) => {
-      if (!faces.length) return;
+      // 글꼴 안내 파일(css)이 아직 안 왔으면 잠시 뒤에 다시
+      if (!faces.length) { clearTimeout(loadFonts.timer); loadFonts.timer = setTimeout(loadFonts, 1000); return; }
+      loadFonts.drawn = text;
       if (!loadFonts.done) { loadFonts.done = true; world.redrawText(); ch.bibTex.redraw(); }
       tags.setRoster(roster, myIdx, true);
     }).catch(() => {}); // 글꼴이 없으면 기본 글꼴 그대로
@@ -101,6 +104,9 @@ export function createScene(canvas) {
   }
 
   ch.setQuality(quality); refreshPresent(null);
+
+  // 대기실과 시상식에서 처음 쓰는 셰이더를 첫 화면에서 미리 만들어, 장면이 바뀔 때 멈칫하지 않게 한다
+  const warmUp = setTimeout(() => { if (!lost) renderer.compile(scene, director.camera); }, 1200);
 
   return {
     setRoster(map, me) {
@@ -159,7 +165,7 @@ export function createScene(canvas) {
     info() { return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
 
     dispose() {
-      world.gone = true;
+      world.gone = true; clearTimeout(warmUp); clearTimeout(loadFonts.timer);
       canvas.removeEventListener("webglcontextlost", onLost); canvas.removeEventListener("webglcontextrestored", onRestored);
       scene.traverse((o) => {
         o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose();

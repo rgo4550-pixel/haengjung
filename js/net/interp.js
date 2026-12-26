@@ -1,4 +1,6 @@
 // 다른 선수들을 부드럽게: 초당 5번 오는 위치 사이를 이어 주고, 소식이 끊기면 몇 초간 달리던 속도로 이어 간다.
+// 받은 위치는 늘 조금 과거의 것이라, 그 속도로 그만큼 더 달린 "지금 위치"를 예측해 돌려준다.
+// (과거 위치를 그대로 쓰면 내 순위가 실제보다 평균 7등쯤 높게 나온다)
 // 사용: const i = createInterpolator(); i.push(snapshot); 매 프레임 i.sample(출발 뒤 ms, outX, outV)
 import { MAX_PLAYERS, TRACK_M } from "../config.js";
 
@@ -15,6 +17,7 @@ export function createInterpolator() {
   let lastT = null;
   const shown = new Float64Array(MAX_PLAYERS).fill(-1);
   const speed = new Float64Array(MAX_PLAYERS);
+  const ahead = new Float64Array(MAX_PLAYERS); // 예측한 지금 위치
 
   function reset() {
     shots = [];
@@ -22,6 +25,7 @@ export function createInterpolator() {
     lastT = null;
     shown.fill(-1);
     speed.fill(0);
+    ahead.fill(0);
   }
 
   /** 스냅숏에 적힌 대로의 위치. 결승선을 지난 순간은 기록으로 정확히 안다 */
@@ -86,7 +90,7 @@ export function createInterpolator() {
       const t = tMs - delay;
       for (let idx = 0; idx < MAX_PLAYERS; idx++) {
         if (last.x[idx] < 0) {
-          shown[idx] = -1; speed[idx] = 0;
+          shown[idx] = -1; speed[idx] = 0; ahead[idx] = 0;
           outX[idx] = -1; outV[idx] = 0;
           continue;
         }
@@ -103,8 +107,10 @@ export function createInterpolator() {
           speed[idx] += (((next - shown[idx]) / dt) * 1000 - speed[idx]) * (1 - Math.exp(-dt / 120));
           shown[idx] = next;
         }
-        outX[idx] = shown[idx];
-        outV[idx] = shown[idx] >= TRACK_M ? 0 : speed[idx];
+        const arrived = shown[idx] >= TRACK_M || last.finish.get(idx) <= tMs;
+        ahead[idx] = arrived ? TRACK_M : Math.min(TRACK_M - 0.05, Math.max(ahead[idx], shown[idx] + (speed[idx] * delay) / 1000));
+        outX[idx] = ahead[idx];
+        outV[idx] = arrived ? 0 : speed[idx];
       }
     },
   };

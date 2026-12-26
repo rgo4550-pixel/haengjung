@@ -14,10 +14,12 @@
   --mist: #efeaf3;
   --title: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --vh: 1vh; /* dvh를 모르는 오래된 브라우저(삼성 인터넷 20 이하 등)용 */
   --top: max(12px, env(safe-area-inset-top));
   --bottom: max(14px, env(safe-area-inset-bottom));
-  --panel: calc(clamp(178px, 29dvh, 250px) + env(safe-area-inset-bottom));
+  --panel: calc(clamp(178px, calc(var(--vh) * 29), 250px) + env(safe-area-inset-bottom));
 }
+@supports (height: 1dvh) { :root { --vh: 1dvh; } }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -30,7 +32,7 @@ ol, ul { list-style: none; }
 
 /* ---------- 게임 무대: PC에서는 가운데 세로 화면 ---------- */
 .game { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; background: var(--ink-deep); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#stage { position: relative; width: 100%; max-width: 480px; height: 100vh; height: 100dvh; margin: 0 auto; overflow: hidden; background: var(--sky); touch-action: manipulation; }
+#stage { position: relative; width: 100%; max-width: 480px; height: calc(var(--vh) * 100); margin: 0 auto; overflow: hidden; background: var(--sky); touch-action: manipulation; }
 #scene, #fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #fx { pointer-events: none; z-index: 5; }
 #app { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -60,20 +62,20 @@ ol, ul { list-style: none; }
 [data-screen="travel"] .mute, [data-screen="fatal"] .mute, .has-popup .mute { display: none; }
 
 /* ---------- 1. 첫 화면 ---------- */
-.s-title { display: flex; flex-direction: column; align-items: center; padding: calc(var(--top) + clamp(54px, 7dvh, 72px)) 12px var(--bottom); }
-.title-logo { position: relative; width: min(100%, 400px, 52dvh); }
+.s-title { display: flex; flex-direction: column; align-items: center; padding: calc(var(--top) + clamp(54px, calc(var(--vh) * 7), 72px)) 12px var(--bottom); }
+.title-logo { position: relative; width: min(100%, 400px, calc(var(--vh) * 52)); }
 .logotype { display: block; width: 100%; overflow: visible; font-family: var(--title); }
 .logo-crown { position: absolute; left: 70%; top: -17%; width: 23%; transform: rotate(4deg); filter: drop-shadow(0 3px 0 var(--ink-deep)); }
 .lt-depth, .lt-edge { fill: var(--ink-deep); stroke: var(--ink-deep); stroke-width: 15px; stroke-linejoin: round; }
 .lt-rim { fill: #fff; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
-.start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: calc(var(--top) + clamp(54px, 7dvh, 72px) + min(27.5dvh, 212px, 53vw) + clamp(6px, 3dvh, 34px)); }
+.start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: calc(var(--top) + clamp(54px, calc(var(--vh) * 7), 72px) + min(calc(var(--vh) * 27.5), 212px, 53vw) + clamp(6px, calc(var(--vh) * 3), 34px)); }
 .start:focus-visible { outline: none; }
 .start:focus-visible .press { outline: 3px solid var(--yellow); outline-offset: 8px; border-radius: 8px; }
 .emblem-float { animation: bob 3.2s ease-in-out infinite; }
-.emblem { display: block; width: min(58vw, 34dvh, 270px); height: auto; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 9px 0 5px var(--ink-deep); transition: transform .12s; }
+.emblem { display: block; width: min(58vw, calc(var(--vh) * 34), 270px); height: auto; aspect-ratio: 1; border: 6px solid #fff; border-radius: 50%; background: #fff; transition: transform .12s; }
 .start:active .emblem { transform: scale(.93); }
-.emblem-shadow { width: min(38vw, 22dvh, 180px); height: 16px; margin-top: 30px; border-radius: 50%; background: radial-gradient(closest-side, rgba(42, 30, 56, .55), transparent); animation: shade 3.2s ease-in-out infinite; }
-.press { margin-top: clamp(8px, 2dvh, 20px); font-size: 29px; line-height: 1.2; letter-spacing: .02em; animation: blink 1.7s ease-in-out infinite; }
+.emblem-shadow { width: min(38vw, calc(var(--vh) * 22), 180px); height: 16px; margin-top: 30px; border-radius: 50%; background: radial-gradient(closest-side, rgba(42, 30, 56, .55), transparent); animation: shade 3.2s ease-in-out infinite; }
+.press { margin-top: clamp(8px, calc(var(--vh) * 2), 20px); font-size: 29px; line-height: 1.2; letter-spacing: .02em; animation: blink 1.7s ease-in-out infinite; }
 .credit { position: absolute; right: 12px; bottom: var(--bottom); padding: 4px 12px 5px; border-radius: 99px; background: var(--ink-deep); color: #fff; font-size: 13px; font-weight: 700; }
 .leaving .emblem-float { animation: launch .62s cubic-bezier(.5, -.4, .8, .5) forwards; }
 .leaving .emblem-shadow, .leaving .press, .leaving .credit { opacity: 0; transition: opacity .15s; animation: none; }
@@ -114,8 +116,8 @@ ol, ul { list-style: none; }
 /* ---------- 3. 이동 중 ---------- */
 .s-travel { background: #8fd6f7; overflow: hidden; animation: iris .4s ease-out; }
 .travel-bg { position: absolute; left: 0; bottom: 0; height: 100%; min-width: 145%; object-fit: cover; object-position: 50% 100%; animation: pan calc(var(--trip) + .5s) cubic-bezier(.3, .3, .3, 1) both; }
-.travel-text { position: absolute; left: 50%; top: max(calc(var(--top) + 14px), 8dvh); transform: translateX(-50%); font-size: clamp(25px, 7.4vw, 31px); line-height: 1.3; }
-.travel-run { position: absolute; left: 0; right: 0; bottom: 11dvh; margin: 0 auto; width: 100%; aspect-ratio: 600 / 330; background: url("../assets/art/travel_run.webp") 0 0 / 500% 200%; animation: legs-x .31s steps(5, jump-none) infinite, legs-y .62s steps(2, jump-none) infinite, arrive var(--trip) cubic-bezier(.2, .7, .4, 1) both; }
+.travel-text { position: absolute; left: 50%; top: max(calc(var(--top) + 14px), calc(var(--vh) * 8)); transform: translateX(-50%); font-size: clamp(25px, 7.4vw, 31px); line-height: 1.3; }
+.travel-run { position: absolute; left: 0; right: 0; bottom: calc(var(--vh) * 11); margin: 0 auto; width: 100%; aspect-ratio: 600 / 330; background: url("../assets/art/travel_run.webp") 0 0 / 500% 200%; animation: legs-x .31s steps(5, jump-none) infinite, legs-y .62s steps(2, jump-none) infinite, arrive var(--trip) cubic-bezier(.2, .7, .4, 1) both; }
 .arrived { clip-path: circle(0 at 50% 55%); transition: clip-path .42s ease-in; }
 @keyframes pan { from { transform: translateX(0); } to { transform: translateX(-15.5%); } }
 @keyframes legs-x { from { background-position-x: 0; } to { background-position-x: 100%; } }
@@ -268,7 +270,7 @@ ol, ul { list-style: none; }
 .admin { min-height: 100vh; background: #e6f4fb; font-size: 16px; }
 .admin #boot { position: static; min-height: 100vh; background: none; }
 .admin :focus-visible { outline-color: var(--ink); }
-.adm-login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.adm-login { min-height: calc(var(--vh) * 100); display: grid; place-items: center; padding: 24px; }
 .adm-login form { width: min(100%, 350px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; text-align: center; }
 .adm-login img { justify-self: center; width: 116px; height: 116px; }
 .adm-taken { padding: 14px 16px; border-radius: 14px; background: #a5261d; color: #fff; font-weight: 700; word-break: keep-all; }

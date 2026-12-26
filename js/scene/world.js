@@ -3,7 +3,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { TRACK_M } from "../config.js";
 import { loadProps } from "./props.js";
-import { Builder, FONT, canvasTexture, lathe, mat, seeded } from "./geo.js";
+import { Builder, FONT, canvasTexture, lathe, mat, roundRect, seeded } from "./geo.js";
 
 export const PODIUM = { z: -262, x: [0, -2.15, 2.15], h: [1.7, 1.2, 0.8] }; // 1등, 2등, 3등
 export const TRACK_HALF = 8;
@@ -208,19 +208,36 @@ export class World {
     this.mesh(plane(wall, 29.5, 16.2, -23.8, 9, z + 6.05), walls); this.mesh(plane(wall, 29.5, 16.2, 23.8, 9, z + 6.05), walls);
 
     const emblem = new Image();
-    const front = this.tex(512, 640, (c, w) => {
-      c.fillStyle = "#d9704a"; c.fillRect(0, 0, w, 640);
+    // 가운데 시계탑: 시계 → 작은 학교 로고 → 창문 → 현관 위 학교 이름판
+    const front = this.tex(1024, 1280, (c) => {
+      c.save(); c.scale(2, 2);
+      c.fillStyle = "#d9704a"; c.fillRect(0, 0, 512, 640);
       c.strokeStyle = "rgba(255,225,200,.18)"; c.lineWidth = 2;
-      for (let y = 0; y < 640; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
-      if (emblem.complete && emblem.naturalWidth) c.drawImage(emblem, 158, 204, 196, 196); // 학교 로고
-      c.fillStyle = "#fffaf0"; c.beginPath(); c.arc(256, 108, 88, 0, 7); c.fill(); // 시계
-      c.strokeStyle = "#3f2f4f"; c.lineWidth = 12; c.stroke(); c.lineCap = "round";
-      for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; c.lineWidth = i % 3 ? 4 : 9; c.beginPath(); c.moveTo(256 + Math.sin(a) * 64, 108 - Math.cos(a) * 64); c.lineTo(256 + Math.sin(a) * 74, 108 - Math.cos(a) * 74); c.stroke(); }
-      const hand = (a, l, t, col) => { c.strokeStyle = col; c.lineWidth = t; c.beginPath(); c.moveTo(256, 108); c.lineTo(256 + Math.sin(a) * l, 108 - Math.cos(a) * l); c.stroke(); };
-      hand((10 + 10 / 60) * Math.PI / 6, 38, 11, "#3f2f4f"); hand(Math.PI / 3, 56, 8, "#c8352b");
-      c.fillStyle = "#fffaf0"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `64px ${FONT}`; c.fillText("행정초등학교", 256, 438);
+      for (let y = 0; y < 640; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke(); }
+      const raised = (on) => { c.shadowColor = on ? "rgba(70,25,10,.45)" : "transparent"; c.shadowBlur = on ? 10 : 0; c.shadowOffsetY = on ? 8 : 0; };
+      const cx = 256, cy = 92;
+      raised(true); c.fillStyle = "#3f2f4f"; c.beginPath(); c.arc(cx, cy, 68, 0, 7); c.fill(); raised(false);
+      c.fillStyle = "#fffaf0"; c.beginPath(); c.arc(cx, cy, 60, 0, 7); c.fill();
+      c.lineCap = "round"; c.strokeStyle = "#3f2f4f";
+      const line = (a, from, to, t) => { c.lineWidth = t; c.beginPath(); c.moveTo(cx + Math.sin(a) * from, cy - Math.cos(a) * from); c.lineTo(cx + Math.sin(a) * to, cy - Math.cos(a) * to); c.stroke(); };
+      for (let k = 0; k < 12; k++) line((k * Math.PI) / 6, 44, 51, k % 3 ? 3 : 6);
+      line((10 + 10 / 60) * Math.PI / 6, 0, 26, 8);
+      c.strokeStyle = "#c8352b"; line(Math.PI / 3, 0, 39, 5);
+      if (emblem.complete && emblem.naturalWidth) {
+        raised(true); c.fillStyle = "#fffaf0"; c.beginPath(); c.arc(cx, 226, 45, 0, 7); c.fill(); raised(false);
+        c.drawImage(emblem, cx - 41, 226 - 41, 82, 82);
+      }
+      for (const x of [62, 198, 334]) {
+        c.fillStyle = "#fffaf0"; c.fillRect(x - 6, 294, 128, 86);
+        const g = c.createLinearGradient(x, 300, x + 50, 374); g.addColorStop(0, "#9fdcf7"); g.addColorStop(1, "#3f86bb");
+        c.fillStyle = g; c.fillRect(x, 300, 116, 74);
+        c.fillStyle = "#fffaf0"; c.fillRect(x + 55, 300, 6, 74); c.fillRect(x, 324, 116, 5);
+      }
+      raised(true); c.fillStyle = "#fffaf0"; c.beginPath(); roundRect(c, 136, 400, 240, 48, 8); c.fill(); raised(false);
+      c.fillStyle = "#3f2f4f"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `34px ${FONT}`; c.fillText("행정초등학교", cx, 425);
       c.fillStyle = "#5b3524"; c.fillRect(136, 556, 240, 84); c.fillStyle = "#9fdcf7"; for (const x of [148, 206, 264, 322]) c.fillRect(x, 566, 44, 74);
-    });
+      c.restore();
+    }, { aniso: 8 });
     emblem.onload = () => front.redraw(); emblem.src = new URL("../../assets/emblem.webp", import.meta.url).href;
     this.mesh(plane(front, 17, 21.3, 0, 10.7, z + 8.15), new THREE.MeshLambertMaterial({ map: front }));
   }
@@ -237,8 +254,8 @@ export class World {
     ring(0, 8.95, X * 2, 1, red);
     this.solid(b);
     const board = this.tex(1024, 256, (c, w, h) => {
-      c.fillStyle = "#3f2f4f"; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 44); c.fill();
-      c.lineWidth = 12; c.strokeStyle = "#ffe600"; c.beginPath(); c.roundRect(14, 14, w - 28, h - 28, 36); c.stroke();
+      c.fillStyle = "#3f2f4f"; c.beginPath(); roundRect(c, 4, 4, w - 8, h - 8, 44); c.fill();
+      c.lineWidth = 12; c.strokeStyle = "#ffe600"; c.beginPath(); roundRect(c, 14, 14, w - 28, h - 28, 36); c.stroke();
       c.textAlign = "center"; c.textBaseline = "middle";
       c.fillStyle = "#ffffff"; c.font = `58px ${FONT}`; c.fillText("행정초등학교", w / 2, 66);
       c.fillStyle = "#ffe600"; c.font = `132px ${FONT}`; c.fillText("FINISH", w / 2, 166);

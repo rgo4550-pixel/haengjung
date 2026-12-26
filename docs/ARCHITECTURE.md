@@ -101,6 +101,8 @@ createTapButton(host, {onTap(timeStampMs)}) → {setEnabled(b), setSpeed(0..1), 
    // pointerdown 즉시 반응. 여러 손가락 허용. onTap이 false를 돌려주면 효과를 줄인다
 createFx(canvas) → {tapBurst(x,y,power), confetti(), speedLines(0..1), update(dt), resize()}
 sound.unlock(); sound.play('tap'|'count'|'go'|'finish'|'drum'|'fanfare'|'click', {power}); sound.setMuted(b); sound.muted
+sound.music(name|null, 초); // 배경음악(js/music.js). 매 프레임 부른다. 모든 휴대폰이 서버 시각으로 같은 지점을 재생
+sound.musicReady(name); sound.musicPlaying // {name, at}
 ```
 
 ## 공통 규칙

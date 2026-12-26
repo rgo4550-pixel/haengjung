@@ -11,6 +11,8 @@
 //  - fx.setQuality(0|1|2): 파티클 양과 해상도, fx.clear(): 화면의 이펙트 모두 지우기
 //  - 첫 터치에서 소리가 자동으로 켜지므로 sound.unlock()을 빠뜨려도 동작한다
 
+import { createMusic } from "./music.js";
+
 const clamp01 = (n) => (n > 0 ? (n < 1 ? n : 1) : 0);
 const rand = (a, b) => a + Math.random() * (b - a);
 const motionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -1033,10 +1035,15 @@ function createSound() {
     document.addEventListener("visibilitychange", () => !document.hidden && wakeUp());
   }
 
+  const bgm = createMusic(() => ctx);
   return {
     unlock,
     play,
     setMuted,
+    /** 배경음악: 매 프레임 지금 나와야 할 곡과 지점(초)을 알려 준다. null이면 끈다. */
+    music: (name, seconds) => bgm.set(name, seconds, muted),
+    musicReady: bgm.ready,
+    get musicPlaying() { return bgm.playing; },
     get muted() {
       return muted;
     },

@@ -24,6 +24,7 @@ GitHub Pages가 가장 간단합니다. 저장소 **Settings → Pages → Deplo
 
 1. 관리자 화면을 열어 로그인합니다. **경기 중에는 이 화면을 켜 두세요.** 모든 선수의 위치를 모아 휴대폰으로 보내는 역할을 합니다. 게임에 직접 참가하려면 다른 기기를 쓰세요.
 2. 화면의 QR코드를 보여 주면 참가자가 들어옵니다.
+   - 카카오톡으로 받은 주소는 카카오톡 안의 브라우저로 열립니다. 창을 닫았다 다시 열면 닉네임부터 다시 적어야 할 수 있으니, QR코드를 찍거나 메뉴에서 다른 브라우저로 여는 쪽을 권하세요.
 3. 다 모이면 **시작**을 누릅니다. 모든 휴대폰에 3, 2, 1이 뜨고 출발합니다.
 4. 꼴찌까지 들어오면 시상식과 순위표가 자동으로 나옵니다. **다시 하기**를 누르면 다음 판입니다.
 5. 끝나면 **전원 내보내기**로 정리합니다. 미리 연습했다면 행사 전에도 한 번 눌러 주세요.
@@ -40,4 +41,4 @@ GitHub Pages가 가장 간단합니다. 저장소 **Settings → Pages → Deplo
 | 캐릭터와 운동장 | `js/scene/` |
 
 거리나 속도를 바꿨다면 `node tools/test-physics.mjs`로 경기 시간을 확인하고, `database.rules.json`에 적힌 거리(200m)·최고 속도·최소/최대 기록도 함께 고쳐 다시 게시해야 합니다. 그대로 두면 기록이 서버에서 거절됩니다.
-전체 구조는 `docs/ARCHITECTURE.md`에 있습니다. 그림과 3D 모델의 출처는 `assets/art/CREDITS.md`, `assets/models/CREDITS.md`에 있습니다.
+전체 구조는 `docs/ARCHITECTURE.md`에 있습니다. 그림·3D 모델·배경음악의 출처는 `assets/art/CREDITS.md`, `assets/models/CREDITS.md`, `assets/audio/CREDITS.md`에 있습니다.

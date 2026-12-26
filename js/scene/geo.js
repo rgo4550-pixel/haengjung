@@ -110,3 +110,11 @@ export function canvasTexture(w, h, draw, { repeat = false, mip = true, aniso = 
 }
 
 export const FONT = "Jua, 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
+
+/** 둥근 사각형 길. 캔버스의 roundRect가 없는 휴대폰(iOS 15, 삼성 인터넷 17 이하)에서도 된다 */
+export function roundRect(c, x, y, w, h, r) {
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}

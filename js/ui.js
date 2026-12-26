@@ -44,6 +44,7 @@ const loaded = {};
 function preload(names) {
   for (const name of names) {
     const image = new Image();
+    image.fetchPriority = "low"; // 3D와 서버 연결 파일이 먼저
     image.src = artUrl(name);
     loaded[name] = { image, ready: image.decode().catch(() => {}) };
   }
@@ -67,6 +68,12 @@ function outlined(tag, cls, text) {
 }
 function play(node, frames, options) {
   if (!reduced.matches && node.animate) node.animate(frames, options);
+}
+// 서버 규칙은 이모지를 2글자로 세므로 여기서도 똑같이 센다. 글자가 반으로 잘리지 않게 뒤에서부터 뺀다
+function trimName(text) {
+  const letters = [...text];
+  while (letters.join("").length > NAME_MAX) letters.pop();
+  return letters.join("");
 }
 const seconds = (ms) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)}초` : "기록 없음");
 
@@ -97,6 +104,8 @@ function logotype() {
 
 // 아이콘: Phosphor Icons (MIT, © Phosphor Icons) speaker-high, speaker-slash
 const ICON_SOUND = `<g class="on" fill="currentColor"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></g><g class="off" fill="currentColor"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z"/></g>`;
+
+const RANK_FROM_MS = 1000; // 출발 직후에는 모두 같은 자리라 순위를 잠깐 감춘다
 
 const HOWTO = [
   ["버튼을 마구 연타하세요", "두 손가락을 번갈아 눌러도 돼요.", () => art("howto_tap")],
@@ -218,9 +227,9 @@ export function createUI(root) {
     open("name", node);
 
     const fit = () => {
-      const letters = [...input.value];
-      if (letters.length > NAME_MAX) input.value = letters.slice(0, NAME_MAX).join("");
-      const size = Math.min(letters.length, NAME_MAX);
+      const name = trimName(input.value);
+      if (name !== input.value) input.value = name;
+      const size = name.length;
       input.dataset.size = size > 6 ? "s" : size > 4 ? "m" : "l";
       count.textContent = `${size}/${NAME_MAX}`;
       error.textContent = "";
@@ -260,7 +269,7 @@ export function createUI(root) {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (submit.disabled) return;
-        const name = [...input.value.replace(/\s+/g, " ").trim()].slice(0, NAME_MAX).join("").trim();
+        const name = trimName(input.value.replace(/\s+/g, " ").trim()).trim();
         if (!name) {
           complain("닉네임을 한 글자 이상 적어 주세요.");
           input.focus();
@@ -416,7 +425,7 @@ export function createUI(root) {
     const mini = createMiniTrack(canvas);
     cleanup = mini.destroy;
     race = {
-      node, watching, done: false, stampRank: null, ranked: false, mini, rankBox, board, rank, total, watchTitle, watchLeft, leaders, clock, left,
+      node, watching, done: false, stamp: null, ranked: false, mini, rankBox, board, rank, total, watchTitle, watchLeft, leaders, clock, left,
       rankValue: 0, totalValue: -1, tenth: -1, metres: -1, running: -1, popAt: 0, boardAt: -1e9,
       topIdx: [-2, -2, -2], topName: ["", "", ""],
     };
@@ -426,7 +435,7 @@ export function createUI(root) {
   function updateRace(data) {
     if (!race) return;
     const { rank, total, t, x, xs, finish, entrants, myIdx, roster } = data;
-    const started = t > 0;
+    const started = t > RANK_FROM_MS;
     if (!race.watching) {
       const shown = started ? rank : 0;
       if (shown !== race.rankValue) {
@@ -435,7 +444,7 @@ export function createUI(root) {
         setOutlined(race.rank, shown ? String(shown) : "준비");
         race.rankBox.classList.toggle("ready", !shown);
         // 늦게 도착한 다른 사람 기록 때문에 순위가 바뀌면 도장도 같이 고친다
-        if (race.stampRank) race.stampRank.textContent = `${shown}위`;
+        if (race.stamp && shown) race.stamp.fill(shown);
         const now = performance.now();
         if (before && shown && now - race.popAt > 220) {
           race.popAt = now;
@@ -514,8 +523,17 @@ export function createUI(root) {
     const stamp = el("div", "stamp");
     // 3등 안이면 메달, 아니면 환호하는 선수
     stamp.setAttribute("role", "status");
-    race.stampRank = el("strong", "", `${rank}위`);
-    stamp.append(art(rank <= 3 ? `medal${rank}` : "runner_cheer", `stamp-art${rank <= 3 ? "" : " runner"}`), el("span", "stamp-top", "완주!"), race.stampRank, el("span", "stamp-time", seconds(ms)));
+    const place = el("strong");
+    let picture = el("i");
+    stamp.append(picture, el("span", "stamp-top", "완주!"), place, el("span", "stamp-time", seconds(ms)));
+    stamp.fill = (now) => {
+      place.textContent = `${now}위`;
+      const next = art(now <= 3 ? `medal${now}` : "runner_cheer", `stamp-art${now <= 3 ? "" : " runner"}`);
+      picture.replaceWith(next);
+      picture = next;
+    };
+    stamp.fill(rank);
+    race.stamp = stamp;
     race.node.append(stamp);
     setTimeout(() => stamp.classList.add("gone"), 2600);
     setTimeout(() => stamp.remove(), 3000);
