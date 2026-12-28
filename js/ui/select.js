@@ -46,7 +46,9 @@ export function createSelect({ open, isOpen }) {
         list.append(card);
       }
     });
-    node.append(sign("h2", "어떤 게임을 할까요?", { cls: "select-title" }), list);
+    const title = el("div", "select-title");
+    title.append(sign("h2", "어떤 게임을", { size: "big" }), sign("h2", "할까요?", { size: "big" }));
+    node.append(title, list);
     open("select", node);
     updateGameSelect({ counts, call });
     return picked;

@@ -552,23 +552,16 @@ export function createUI(root) {
       open("ceremony", node);
     }
     const slot = node.querySelector(".cere-slot");
-    if (!stageNo) {
-      slot.replaceChildren(ceremonyNote("3등부터 차례로 발표할게요"));
-      return;
-    }
+    if (!stageNo) return slot.replaceChildren();
     const place = 4 - stageNo;
-    if (!entry) {
-      slot.replaceChildren(ceremonyNote(`이번 판은 ${place}등이 없어요`));
-      return;
-    }
+    if (!entry) return slot.replaceChildren(ceremonyNote(`${place}위는 없어요`));
     const isMe = me === true || (Number.isInteger(me) && me === entry.idx);
     const card = el("div", `winner w${place}${isMe ? " is-me" : ""}`);
     const words = el("div", "winner-words");
     const name = el("strong", "winner-name", entry.name);
     if ([...entry.name].length > 6) name.classList.add("long");
-    words.append(el("span", "winner-place", place === 1 ? "1등, 달리기 왕" : `${place}등`), name, el("span", "winner-time", seconds(entry.finishMs)));
+    words.append(el("span", "winner-place", `${place}위`), name);
     card.append(medal(place), words);
-    if (isMe) card.append(el("p", "winner-me", place === 1 ? "축하해요! 오늘의 달리기 왕은 바로 나" : "축하해요! 시상대에 올랐어요"));
     slot.replaceChildren(card);
   }
 
@@ -602,7 +595,7 @@ export function createUI(root) {
     onMute: (cb) => { muteListener = cb; },
     onBack: (cb) => { backListener = cb; refreshBack(); },
     hudHeight: () => {
-      const hud = screenLayer.querySelector(".hud");
+      const hud = screenLayer.querySelector(".hud, .cere-title"); // 시상식은 제목 아래에 장면을 맞춘다
       return hud ? Math.round(hud.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) : 0;
     },
     panelHeight: () => {

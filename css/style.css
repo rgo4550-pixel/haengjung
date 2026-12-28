@@ -52,6 +52,7 @@ ol, ul { list-style: none; }
 /* 화면 제목(js/ui/kit.js의 sign). 크기 규칙은 여기 하나뿐: 3글자까지 few, 5글자까지 some, 그보다 길면 many. 승패를 외치는 말만 huge */
 .sign { position: relative; display: block; width: fit-content; font-family: var(--title); font-weight: 400; line-height: 1.22; white-space: nowrap; font-size: var(--size); }
 .sign.huge { --size: min(20vw, 86px); } .sign.few { --size: min(22.5vw, 97px); } .sign.few.gold { --size: min(19.5vw, 84px); } .sign.some { --size: min(14.5vw, 63px); } .sign.many { --size: min(10.4vw, 45px); }
+.sign.big { --size: min(16.5vw, 72px); }
 .sign.mid { --size: min(11.5vw, 46px); } .sign.small { --size: min(9.6vw, 38px); }
 .sign-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sign-edge, .sign-rim { position: absolute; left: 0; top: 0; }
@@ -151,11 +152,12 @@ ol, ul { list-style: none; }
 @keyframes iris { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(110% at 50% 50%); } }
 
 /* ---------- 게임 선택: 교문 앞에 세운 큰 카드 ---------- */
-.s-select { display: flex; flex-direction: column; padding: calc(var(--top) + 6px) 14px var(--bottom); background: #8fd6f7 url("../assets/art/travel_bg.webp") 50% 100% / cover; animation: iris .4s ease-out; }
+.s-select { display: flex; flex-direction: column; padding: calc(var(--top) + var(--vh) * 5) 14px var(--bottom); background: #8fd6f7 url("../assets/art/travel_bg.webp") 50% 100% / cover; animation: iris .4s ease-out; }
 .s-select::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(42, 30, 56, 0) 30%, rgba(42, 30, 56, .5)); }
-.select-title { flex: none; margin: 0 auto 4px; }
-.game-list { position: relative; flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(176px, 1fr); gap: 30px 12px; align-content: center; padding: 32px 2px 8px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-.game-card { position: relative; display: flex; flex-direction: column; min-width: 0; max-height: 330px; border: 4px solid var(--ink-deep); border-radius: 28px; background: #fff; box-shadow: 0 8px 0 var(--ink-deep); text-align: left; transition: transform .09s, box-shadow .09s; animation: deal .5s calc(.12s + var(--i) * .1s) cubic-bezier(.2, 1.35, .4, 1) both; }
+.select-title { flex: none; text-align: center; line-height: 1.12; }
+.select-title .sign { margin: 0 auto; }
+.game-list { position: relative; flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(176px, 1fr); gap: 30px 12px; align-content: center; padding: 26px 16px 8px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.game-card { position: relative; display: flex; flex-direction: column; min-width: 0; max-height: 272px; border: 4px solid var(--ink-deep); border-radius: 28px; background: #fff; box-shadow: 0 8px 0 var(--ink-deep); text-align: left; transition: transform .09s, box-shadow .09s; animation: deal .5s calc(.12s + var(--i) * .1s) cubic-bezier(.2, 1.35, .4, 1) both; }
 .game-card:active, .game-card.picked { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink-deep); }
 .game-pic { flex: 1; min-height: 0; border-radius: 23px 23px 0 0; overflow: hidden; }
 .game-bg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 78%; }
@@ -294,22 +296,23 @@ ol, ul { list-style: none; }
 @media (max-height: 700px) { .stamp { top: 60%; } .stamp-art.runner { top: -104px; width: 156px; margin-left: -78px; } }
 
 /* ---------- 8. 시상식: 가운데는 시상대를 위해 비운다 ---------- */
-.cere-title { position: absolute; left: 0; right: 0; top: calc(var(--top) + 2px); display: flex; align-items: center; justify-content: center; gap: 4px; animation: slam-in .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.cere-title { position: absolute; left: 0; right: 0; top: calc(var(--top) + var(--vh) * 8); display: flex; align-items: center; justify-content: center; gap: 4px; animation: slam-in .6s cubic-bezier(.2, 1.4, .4, 1) both; }
 .cere-title img { width: 46px; margin-top: 22px; transform: rotate(-16deg); filter: drop-shadow(0 3px 0 var(--ink-deep)); }
 .cere-title img:last-child { transform: rotate(16deg); }
 .cere-slot { position: absolute; left: 14px; right: 14px; bottom: calc(var(--bottom) + 10px); }
 .cere-note { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 16px 16px; border: 4px solid var(--ink-deep); border-radius: 24px; background: var(--yellow); box-shadow: 0 6px 0 var(--ink-deep); color: var(--ink-deep); font-family: var(--title); font-size: min(6.6vw, 28px); line-height: 1.25; word-break: keep-all; animation: rise .4s cubic-bezier(.2, 1.3, .4, 1); }
 .cere-note img { flex: none; width: 54px; margin: -8px 0; }
-.winner { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0 14px; padding: 13px 18px 14px 16px; border: 4px solid var(--ink-deep); border-radius: 22px; background: #fff; box-shadow: 0 7px 0 var(--ink-deep); animation: rise .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.winner { position: relative; display: flex; align-items: center; gap: 0 14px; padding: 13px 18px 14px 16px; border: 4px solid var(--ink-deep); border-radius: 22px; background: #fff; box-shadow: 0 7px 0 var(--ink-deep); animation: rise .5s cubic-bezier(.2, 1.5, .4, 1) both; }
 .winner .medal { flex: none; width: 88px; margin-left: -6px; }
 .winner.w1 .medal { width: 104px; }
 .winner-words { flex: 1; min-width: 0; display: grid; font-family: var(--title); line-height: 1.2; }
-.winner-place { word-break: keep-all; font-size: 20px; color: var(--red); }
-.winner-name { font-weight: 400; font-size: 38px; color: var(--ink-deep); overflow-wrap: anywhere; }
+.winner-place { font-size: 30px; line-height: 1.1; color: var(--red); }
+.winner-name { font-weight: 400; font-size: 38px; color: var(--ink-deep); white-space: pre-line; overflow-wrap: anywhere; }
 .w1 .winner-name { font-size: 46px; }
 .winner-name.long, .w1 .winner-name.long { font-size: 31px; }
-.winner-time { font-size: 19px; color: var(--ink-soft); }
-.winner-me { flex-basis: calc(100% + 34px); margin: 12px -18px -14px -16px; padding: 8px 10px 10px; border-radius: 0 0 17px 17px; background: var(--yellow); text-align: center; font-family: var(--title); font-size: 19px; color: var(--ink-deep); }
+.winner.is-me { background: var(--yellow); }
+.winner .team-face { flex: none; width: 66px; height: 66px; }
+.tied { gap: 0 8px; } .tied .winner-name { font-size: 30px; line-height: 1.15; } .tied .team-face { width: 52px; height: 52px; } .tied .medal { width: 78px; }
 
 /* ---------- 캐릭터 얼굴 ---------- */
 .face { width: 40px; height: 40px; border-radius: 50%; background: #d9f1fd url("../assets/art/faces.webp") 0 0 / 1000% 1000%; box-shadow: 0 0 0 2px #fff; }

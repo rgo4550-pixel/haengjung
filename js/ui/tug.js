@@ -231,24 +231,14 @@ export function createTugUI({ stage, open, isOpen, onLeave, lobby, closeHowto })
       open("tug-ceremony", node);
     }
     const slot = node.querySelector(".cere-slot");
-    if (!stageNo) return slot.replaceChildren(ceremonyNote("3등 팀부터 발표할게요"));
+    if (!stageNo) return slot.replaceChildren();
     const place = 4 - stageNo;
-    if (!entry) return slot.replaceChildren(ceremonyNote(`이번 대회는 ${place}등 팀이 없어요`));
-    const { teams, roster } = entry;
-    const card = el("div", `winner team-winner w${place}${mine ? " is-me" : ""}`);
-    const head = el("div", "team-winner-head");
+    if (!entry) return slot.replaceChildren(ceremonyNote(`${place}위는 없어요`));
+    const { teams } = entry;
+    const card = el("div", `winner w${place}${mine ? " is-me" : ""}${teams.length > 1 ? " tied" : ""}`);
     const words = el("div", "winner-words");
-    words.append(el("span", "winner-place", place === 1 ? "1등, 줄다리기\u00a0왕" : teams.length > 1 ? `공동 ${place}등` : `${place}등`), el("strong", "winner-name", teams.map((team) => team.name).join("\n")));
-    head.append(medal(place), words, ...teams.map((team) => teamFace(team)));
-    card.append(head);
-    const people = el("div", "winner-teams");
-    for (const team of teams) {
-      const group = el("p", "winner-people");
-      for (const idx of team.members) group.append(el("span", "", nameOf(roster, idx)));
-      people.append(group);
-    }
-    card.append(people);
-    if (mine) card.append(el("p", "winner-me", place === 1 ? "축하해요! 우리 팀이 줄다리기 왕" : "축하해요! 우리 팀이 시상대에 올랐어요"));
+    words.append(el("span", "winner-place", `${place}위`), el("strong", "winner-name", teams.map((team) => team.name).join("\n")));
+    card.append(medal(place), words, ...teams.map((team) => teamFace(team)));
     slot.replaceChildren(card);
   }
 
