@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>행정초 달리기 왕</title>
-<meta name="description" content="버튼을 연타해서 달리는 행정초 실시간 달리기 게임">
+<title>행정초 오락실 (음성 elevenlabs.io)</title>
+<meta name="description" content="휴대폰으로 다 함께 겨루는 행정초 실시간 게임: 달리기왕, 줄다리기왕">
 <meta name="theme-color" content="#3f2f4f">
 <meta name="format-detection" content="telephone=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preload" as="image" href="assets/art/logo.svg" type="image/svg+xml">
 <link rel="icon" href="assets/emblem.webp" type="image/webp">
 <link rel="apple-touch-icon" href="assets/emblem.webp">
 <link rel="preload" href="assets/emblem.webp" as="image">
@@ -17,6 +18,8 @@
 <!-- 글꼴은 화면을 막지 않게 나중에 입힌다 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tug.css">
+<link rel="stylesheet" href="css/results.css">
 <!-- 느린 통신에서 파일을 한꺼번에 받도록 미리 알려 준다. js 파일을 추가하거나 지우면 여기도 고친다(빠뜨려도 동작은 한다) -->
 <link rel="modulepreload" href="js/main.js">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
@@ -24,14 +27,29 @@
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/firebase-config.js">
 <link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/fx/bursts.js">
+<link rel="modulepreload" href="js/fx/looks.js">
+<link rel="modulepreload" href="js/fx/samples.js">
+<link rel="modulepreload" href="js/games.js">
+<link rel="modulepreload" href="js/games/run.js">
+<link rel="modulepreload" href="js/games/tug-rules.js">
+<link rel="modulepreload" href="js/games/tug.js">
 <link rel="modulepreload" href="js/music.js">
 <link rel="modulepreload" href="js/net.js">
 <link rel="modulepreload" href="js/net/aggregator.js">
 <link rel="modulepreload" href="js/net/codec.js">
+<link rel="modulepreload" href="js/net/demo-names.js">
 <link rel="modulepreload" href="js/net/demo.js">
 <link rel="modulepreload" href="js/net/firebase-admin.js">
 <link rel="modulepreload" href="js/net/firebase.js">
+<link rel="modulepreload" href="js/net/hub.js">
 <link rel="modulepreload" href="js/net/interp.js">
+<link rel="modulepreload" href="js/net/link.js">
+<link rel="modulepreload" href="js/net/run.js">
+<link rel="modulepreload" href="js/net/tug-codec.js">
+<link rel="modulepreload" href="js/net/tug-demo.js">
+<link rel="modulepreload" href="js/net/tug-host.js">
+<link rel="modulepreload" href="js/net/tug.js">
 <link rel="modulepreload" href="js/net/util.js">
 <link rel="modulepreload" href="js/physics.js">
 <link rel="modulepreload" href="js/scene.js">
@@ -44,8 +62,17 @@
 <link rel="modulepreload" href="js/scene/pose.js">
 <link rel="modulepreload" href="js/scene/props.js">
 <link rel="modulepreload" href="js/scene/tags.js">
+<link rel="modulepreload" href="js/scene/tug-camera.js">
+<link rel="modulepreload" href="js/scene/tug-field.js">
+<link rel="modulepreload" href="js/scene/tug-poses.js">
+<link rel="modulepreload" href="js/scene/tug.js">
 <link rel="modulepreload" href="js/scene/world.js">
 <link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/ui/bracket.js">
+<link rel="modulepreload" href="js/ui/kit.js">
+<link rel="modulepreload" href="js/ui/results.js">
+<link rel="modulepreload" href="js/ui/select.js">
+<link rel="modulepreload" href="js/ui/tug.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js">
 </head>

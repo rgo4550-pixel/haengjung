@@ -3,12 +3,12 @@
 //   준비(저장소 밖 폴더): npm i firebase firebase-tools   (Java 필요)
 //   저장소에서: firebase emulators:start --only database,auth --project demo-run
 //   다른 창에서: node tools/test-net.mjs --deps /그폴더/node_modules [--emulator 127.0.0.1:9000:9099]
+//   추가 옵션 --rules 파일: 다른 규칙으로 시험(예전 규칙에서도 돌아가는지 볼 때)
 //   에뮬레이터 안의 데이터만 지우고 씁니다. 실제 서버에는 접속하지 않습니다.
 import { readFile } from "node:fs/promises";
-import net from "node:net";
-import { useDeps, parseArgs, emulatorConfig, memoryStorage, createBot, sleep, until } from "./net-env.mjs";
+import { useDeps, parseArgs, emulatorConfig, memoryStorage, createBot, createKit, sleep, until } from "./net-env.mjs";
 
-const args = parseArgs({ deps: process.env.FIREBASE_DEPS, emulator: "127.0.0.1:9000:9099", bots: 70 });
+const args = parseArgs({ deps: process.env.FIREBASE_DEPS, emulator: "127.0.0.1:9000:9099", bots: 70, rules: "" });
 useDeps(args.deps);
 const { createNet } = await import("../js/net.js");
 const physics = await import("../js/physics.js");
@@ -18,41 +18,13 @@ const { createAggregator } = await import("../js/net/aggregator.js");
 const { createInterpolator } = await import("../js/net/interp.js");
 
 const config = emulatorConfig(args.emulator);
-const { host, port, authPort } = config.emulator;
 const PASSWORD = "haengjung-1234";
 const TS = { ".sv": "timestamp" };
-const rulesText = await readFile(new URL("../database.rules.json", import.meta.url), "utf8");
+const rulesText = await readFile(args.rules || new URL("../database.rules.json", import.meta.url), "utf8");
+const canFree = JSON.parse(rulesText).rules.rooms !== undefined; // 자기 자리를 지울 수 있는 규칙인지
 
-let passed = 0, failed = 0;
-function ok(cond, what, extra = "") {
-  cond ? passed++ : failed++;
-  console.log(`${cond ? "  통과" : "✗ 실패"}  ${what}${extra === "" ? "" : `  (${extra})`}`);
-}
-const section = (s) => console.log(`\n■ ${s}`);
-
-// ── REST로 규칙 두드려 보기 ──
-async function rest(method, path, body, token) {
-  const [p, query] = path.split("?");
-  const url = `http://${host}:${port}/${p}.json?ns=demo-run-default-rtdb${query ? "&" + query : ""}${token && token !== "owner" ? "&auth=" + token : ""}`;
-  const res = await fetch(url, {
-    method, body: body === undefined ? undefined : JSON.stringify(body),
-    headers: token === "owner" ? { Authorization: "Bearer owner" } : {},
-  });
-  return { ok: res.ok, status: res.status, body: await res.json() };
-}
-const owner = (method, path, body) => rest(method, path, body, "owner");
-const denied = async (what, method, path, body, token) => { const r = await rest(method, path, body, token); ok(r.status === 401, "거절: " + what, r.status); };
-const allowed = async (what, method, path, body, token) => { const r = await rest(method, path, body, token); ok(r.ok, "허용: " + what, r.status); };
-async function anonToken() {
-  const r = await fetch(`http://${host}:${authPort}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: '{"returnSecureToken":true}',
-  });
-  const { idToken, localId } = await r.json();
-  return { token: idToken, uid: localId };
-}
-
-await fetch(`http://${host}:${port}/.settings/rules.json?ns=demo-run-default-rtdb`, { method: "PUT", body: rulesText, headers: { Authorization: "Bearer owner" } })
-  .then(async (r) => { if (!r.ok) throw new Error("규칙 오류: " + (await r.text())); });
+const { ok, section, summary, rest, owner, denied, allowed, anonToken, loadRules, meter } = createKit(config);
+await loadRules(rulesText);
 await owner("PUT", "", null);
 
 section("규칙과 물리 상수가 맞는지");
@@ -114,6 +86,13 @@ await denied("방금 끊긴 자리 빼앗기", "PATCH", "game", claim(PID("b"), 
 await owner("PUT", "game/slots/0/o", { k: "key2", at: Date.now() - 4 * 60000 });
 await allowed("3분 넘게 끊긴 자리 쓰기", "PATCH", "game", claim(PID("b"), 0));
 await denied("자리를 잃은 예전 주인의 복귀", "PATCH", "game", { "slots/0/o": 0, [`players/${PID("a")}/at`]: TS });
+const freeSeat = (pid, i) => ({ [`slots/${i}`]: null, [`owners/${i}`]: null, [`players/${pid}`]: null });
+await denied("남의 자리 비우기(번호표 없이)", "PATCH", "game", { "slots/0": null, "owners/0": null });
+await denied("남의 자리 비우기(다른 번호표로)", "PATCH", "game", freeSeat(PID("a"), 0));
+await denied("번호표만 지우기", "DELETE", `game/players/${PID("b")}`);
+await denied("번호표 전체 지우기", "PATCH", "game", { "slots/0": null, "owners/0": null, players: null });
+await (canFree ? allowed : denied)("내 자리 비우기" + (canFree ? "" : "(예전 규칙)"), "PATCH", "game", freeSeat(PID("b"), 0));
+if (canFree) await allowed("비운 자리에 새 사람", "PATCH", "game", claim(PID("b"), 0));
 const pub = await rest("GET", "game/slots");
 ok(pub.ok && !JSON.stringify(pub.body).includes("bbbb"), "공개 명단에 비밀 번호표가 없음", JSON.stringify(pub.body));
 
@@ -201,23 +180,6 @@ section("압축, 진행표, 움직임 잇기");
 section(`${args.bots}명 전체 경기`);
 await owner("PUT", "game", null);
 
-/** 오가는 바이트를 세는 중계기. 휴대폰 한 대와 관리자가 실제로 받는 양을 잰다 */
-async function meter() {
-  const count = { down: 0, socks: new Set(), blocked: false };
-  const server = net.createServer((a) => {
-    if (count.blocked) { a.destroy(); return; }
-    const b = net.connect(port, host);
-    count.socks.add(a).add(b);
-    a.pipe(b); b.pipe(a);
-    b.on("data", (d) => { count.down += d.length; });
-    for (const s of [a, b]) { s.on("error", () => {}); s.on("close", () => { a.destroy(); b.destroy(); }); }
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  count.config = { ...config, emulator: { host: "127.0.0.1", port: server.address().port, authPort } };
-  count.cut = (on) => { count.blocked = on; if (on) for (const s of count.socks) s.destroy(); };
-  return count;
-}
-
 const open = (over = {}) => createNet({ config, storage: memoryStorage(), ...over });
 const code = (p) => p.then(() => "성공", (e) => e.code);
 const last = (n, ev) => { let v; n.on(ev, (x) => { v = x; })(); return v; };
@@ -262,7 +224,23 @@ await admin.adminKick(guestIdx);
 await until(() => last(guest, "kicked"), 3000, "내보내기");
 ok(!last(admin, "roster").has(guestIdx), "내보내기");
 
-phoneMeter.down = adminMeter.down = 0;
+// 스스로 나가기: 자리가 바로 비거나(새 규칙) 끊김으로 남는다(예전 규칙)
+{
+  const box = memoryStorage(), n = open({ storage: box }), { idx } = await n.join("나그네");
+  await n.leave(); await n.leave();
+  ok((await code(n.join("나그네"))) === "left", "나간 뒤의 net은 'left'");
+  await sleep(200);
+  const slot = (await owner("GET", `game/slots/${idx}`)).body;
+  ok(canFree ? slot === null : slot.o.at > 0, canFree ? "나가면 자리가 바로 빔" : "예전 규칙에서는 나가면 끊김으로 표시", JSON.stringify(slot));
+  const again = open({ storage: box }), back = await again.join("나그네");
+  ok(canFree || back.idx === idx, "나갔다 다시 들어오기");
+  await admin.adminKick(back.idx);
+}
+const early = open();
+await early.leave();
+ok(true, "입장 전에 나가도 안전");
+
+phoneMeter.reset(); adminMeter.reset();
 const away = bots[2]; // 접속해 있는데 서버에 끊김으로 잘못 적힌 상황
 await owner("PUT", `game/slots/${away.idx}/o`, { k: "x", at: Date.now() });
 await sleep(300);
@@ -320,7 +298,7 @@ adminMeter.cut(false); // 옛 관리자 화면이 되살아나도 진행을 빼�
 await until(() => last(admin, "connection"), 20000, "옛 관리자 복귀");
 await sleep(1000);
 ok(last(admin, "adminActive") === false && last(admin2, "adminActive") === true, "관리자 화면 두 개: 마지막 로그인만 진행");
-adminMeter.down = 0;
+adminMeter.reset();
 
 // 1번 참가자는 결승선 직전에 끊겨서, 완주 순간에 오프라인이었다가 돌아온다
 await until(() => sleeper.runner.x > 185, 60000, "185m");
@@ -344,21 +322,21 @@ ok(state.ceremonyAt - (start.startAt + ranking.at(-1).finishMs) < 9000, "꼴찌 
 ok(badSnap === 0, "중계 위치가 뒤로 가지 않음");
 ok(maxGap < 5500, "관리자 새로고침 동안의 중계 공백", `${maxGap}ms`);
 const perPhone = phoneMeter.down;
-console.log(`        중계 ${snaps}번, 휴대폰 1대가 한 판에 받은 양 ${(perPhone / 1024).toFixed(0)}KB(명단·순위표 포함), ${total}대 ${(perPhone * total / 1048576).toFixed(1)}MB`);
+console.log(`        중계 ${snaps}번, 휴대폰 1대가 한 판에 받은 양 ${(perPhone / 1024).toFixed(0)}KB(명단·순위표 포함), ${total}대 ${(perPhone * total / 1048576).toFixed(1)}MB. 암호화 포장까지 치면 1대 ${(phoneMeter.billed() / 1024).toFixed(0)}KB(${phoneMeter.packets}묶음)`);
 ok(perPhone * total < 12 * 1048576, "휴대폰 전체 데이터가 한 판 12MB 이하");
 
 section("두 번째 판과 정리");
 await admin2.adminLobby();
 await until(() => last(bots[0].net, "state").phase === "lobby", 3000, "대기실");
 ok(last(bots[0].net, "snapshot") === undefined && last(bots[0].net, "ranking") === undefined, "지난 판의 위치·순위가 남지 않음");
-adminMeter.down = 0;
+adminMeter.reset();
 await admin.adminStart(); // 옛 관리자 화면에서 단추를 누르면 그쪽이 넘겨받는다
 await until(() => last(admin, "adminActive") && !last(admin2, "adminActive"), 3000, "넘겨받기");
 await until(() => last(bots[0].net, "state").phase === "racing", 3000, "두 번째 시작");
 const second = last(bots[0].net, "state");
 ok(second.round === start.round + 1, "단추를 누른 관리자 화면이 진행을 넘겨받음");
 await until(() => bots[0].net.serverNow() - second.startAt > 20000, 40000, "20초");
-const adminBytes = adminMeter.down;
+const adminBytes = adminMeter.billed();
 console.log(`        관리자 화면이 20초 동안 받은 양 ${(adminBytes / 1024).toFixed(0)}KB → 45초면 약 ${(adminBytes * 45 / 20 / 1048576).toFixed(1)}MB`);
 // 관리자 화면이 잠깐 끊겼다가 로그인 없이 스스로 돌아온다
 adminMeter.cut(true);
@@ -393,5 +371,4 @@ section("정원과 예전 행사 자리");
 }
 
 await owner("PUT", "game", null);
-console.log(`\n${failed ? "✗" : "✓"} 통과 ${passed}, 실패 ${failed}`);
-process.exit(failed ? 1 : 0);
+process.exit(summary());

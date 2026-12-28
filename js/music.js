@@ -1,11 +1,13 @@
 // 배경음악. 한 방에서 수십 대가 함께 틀어도 박자가 맞도록, 모두 서버 시각으로 정한 같은 지점을 재생한다.
 // 매 프레임 set(곡, 몇 초 지점)을 부르면 곡 바꾸기·이어 틀기·어긋난 박자 맞추기를 알아서 한다.
+import { decodeFile } from "./fx/samples.js";
+
 const TRACKS = {
   lobby: { level: 0.34, loop: true },
-  race: { level: 0.36, loop: true },
+  race: { level: 0.36, loop: true, only: "run" }, // only: 그 게임에 들어갈 때(prepare)만 받는다
   victory: { level: 0.75, loop: false },
+  tug: { level: 0.28, loop: true, only: "tug" }, // 24.8초
 };
-const RATE = 32000;  // 이 음질로 풀어 두어 메모리를 아낀다
 const DRIFT = 0.15;  // 이보다 어긋나면(초) 다시 맞춘다
 const FADE = 0.35;
 
@@ -18,11 +20,7 @@ export function createMusic(getCtx) {
     if (loading[name] || performance.now() < (retryAt[name] ?? 0)) return;
     loading[name] = true;
     try {
-      const res = await fetch(new URL(`../assets/audio/${name}.mp3`, import.meta.url));
-      if (!res.ok) throw new Error(`${name}: ${res.status}`);
-      const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
-      const data = await res.arrayBuffer();
-      buffers[name] = await new Promise((ok, no) => { new Offline(1, 1, RATE).decodeAudioData(data, ok, no); });
+      buffers[name] = await decodeFile(`${name}.mp3`);
     } catch (e) {
       console.warn("배경음악을 불러오지 못했어요", e);
       retryAt[name] = performance.now() + 5000;
@@ -60,13 +58,15 @@ export function createMusic(getCtx) {
       if (!name || muted) return stop(ctx);
       if (!buffers[name]) { stop(ctx); load(name); return; }
       // 기다리는 동안 다음 곡을 미리 받아 둔다
-      const next = Object.keys(TRACKS).find((n) => !buffers[n]);
+      const next = Object.keys(TRACKS).find((n) => !buffers[n] && !TRACKS[n].only);
       if (next && !Object.values(loading).some(Boolean)) load(next);
       if (!TRACKS[name].loop && seconds >= buffers[name].duration) return stop(ctx);
       if (now?.name === name && Math.abs(ctx.currentTime - now.startedAt - seconds) < DRIFT) return;
       stop(ctx);
       start(ctx, name, seconds);
     },
+    /** 그 게임에서만 쓰는 곡을 미리 받는다. */
+    prepare: (game) => { for (const n in TRACKS) if (TRACKS[n].only === game && !buffers[n]) load(n); },
     ready: (name) => !!buffers[name],
     get playing() { return now && { name: now.name, at: getCtx().currentTime - now.startedAt }; },
   };

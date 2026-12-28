@@ -18,3 +18,13 @@
 | pug | [Low-Poly Pug Dog](https://mint.gg/free-3d-models/low-poly-pug-dog) | Quaternius | 출발선·시상대 옆 강아지 |
 
 달리는 캐릭터, 학교, 트랙, 만국기, 시상대는 이 게임을 위해 코드로 직접 만들었습니다(`js/scene/`).
+
+## 줄다리기 소품 (`tug.glb`)
+
+| 이름 | 원래 모델 | 만든 이 | 쓰인 곳 |
+|---|---|---|---|
+| megaphone | [Megaphone](https://mint.gg/free-3d-models/megaphone) | Ethan Simon-Law (Poly Haven), CC0 | 응원단장의 확성기 (단순하게 줄임) |
+| flag | [Racing Checkered Flag](https://mint.gg/free-3d-models/checkered-flag) | Kenney, CC0 | 팀 깃발 (색 변경) |
+| drumBlue, drumRed, cooler, bench, trophy | 직접 만듦 | mojulo 3.3.0(Apache-2.0)으로 설계 | 큰북, 아이스박스, 벤치, 시상대 트로피 |
+
+줄, 리본, 응원 막대, 팀 조끼, 심판의 깃발은 코드로 직접 만들었습니다.

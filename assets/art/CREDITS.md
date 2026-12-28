@@ -5,9 +5,15 @@
 | `travel_bg.webp` | Canva 이미지 생성(학교와 벚꽃길). 소유자의 Canva 계정에서 생성 | Canva 이용 약관 |
 | `travel_run.webp`, `faces.webp`, `howto_podium.webp` | 이 게임의 3D 캐릭터와 시상대를 그대로 촬영 (`tools/render-art.mjs`) | 이 프로젝트 |
 | `runner_*.webp` | 이 게임의 3D 캐릭터 촬영(그래픽 담당) | 이 프로젝트 |
-| `howto_tap.webp` | 이 게임의 실제 버튼 화면 + Microsoft Fluent Emoji 3D의 손 | MIT |
-| `medal1~3.webp`, `crown.webp` | Microsoft Fluent Emoji 3D (`@lobehub/fluent-emoji-3d` 1.1.0) | MIT |
-| 소리, 휴대폰 아이콘(코드 안) | Phosphor Icons 2.1.1 | MIT |
+| `howto_tap.webp`, `howto_pull.webp` | 이 게임의 실제 버튼 화면 + Microsoft Fluent Emoji 3D의 손 | MIT |
+| `card_run_bg.webp`, `card_run.webp` | 이 게임의 운동장과 3D 캐릭터를 그대로 촬영 | 이 프로젝트 |
+| `card_tug_bg.webp` | `travel_bg.webp`(Canva)의 위쪽에 모래 운동장을 이어 붙임 | Canva 이용 약관 |
+| `card_tug.webp`, `howto_tug.webp`, `howto_team.webp`, `tug_rope.webp`, `tug_knot.webp` | 이 게임의 3D 캐릭터와 줄 촬영 | 이 프로젝트 |
+| `crew.webp`(자리 번호 순서로 95명), `podium.webp` | 이 게임의 3D 캐릭터와 시상대 촬영. 캐릭터 모습을 바꾸면 `faces.webp`와 함께 다시 찍는다 | 이 프로젝트 |
+| `logo.svg` | 이 프로젝트의 로고. 글자는 Jua(우아한형제들, OFL 1.1)를 윤곽선으로 바꾼 것이고, 조이스틱과 동전은 Microsoft Fluent Emoji 3D(MIT) | OFL 1.1, MIT |
+| `teams.webp` | 팀 동물 16마리(4×4, 순서는 `js/games/tug-rules.js`의 `TEAM_LOOKS`). Microsoft Fluent Emoji 3D (`@lobehub/fluent-emoji-3d` 1.1.0) | MIT |
+| `medal1~3.webp`, `crown.webp`, `trophy.webp`, `horn.webp`, `star.webp` | Microsoft Fluent Emoji 3D (`@lobehub/fluent-emoji-3d` 1.1.0) | MIT |
+| 소리, 휴대폰, 뒤로, 사람들 아이콘(코드 안) | Phosphor Icons 2.1.1 | MIT |
 
 캐릭터 모습(`js/scene/looks.js`, `models.js`)을 바꾸면 `faces.webp`도 다시 찍어야 순위표 얼굴이 맞는다.
 

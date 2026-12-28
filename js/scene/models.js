@@ -9,7 +9,7 @@ export const BONE = {
   thighL: 7, shinL: 8, footL: 9, thighR: 10, shinR: 11, footR: 12, eye: 13, tail: 14,
 };
 // 선수별 색 칸
-export const SLOT = { skin: 0, shirt: 1, shorts: 2, shoes: 3, hair: 4, accent: 5, medal: 6 };
+export const SLOT = { skin: 0, shirt: 1, shorts: 2, shoes: 3, hair: 4, accent: 5, medal: 6, team: 7 };
 
 const HY = DIM.headY, HR = DIM.headR;
 const ball = (r, w, h) => new THREE.SphereGeometry(r, w, h);
@@ -75,11 +75,12 @@ export function bodyGeometry(detail = 2) {
   return b.build(true);
 }
 
+let shellSeg = 16, shellRows = 6; // 머리카락 껍질의 기본 촘촘함. hairGeometry가 정한다
 /**
  * 머리카락 껍질. low(z) → 이 방향에서 머리카락이 내려오는 높이(-1~1),
  * radius(y, az) → 머리 반지름 배수. 가장자리는 머리 안쪽으로 접어 넣는다.
  */
-function shell(low, radius, seg = 16, rows = 6) {
+function shell(low, radius, seg = shellSeg, rows = shellRows) {
   const pos = [], idx = [];
   for (let j = 0; j <= rows + 1; j++) for (let i = 0; i <= seg; i++) {
     const az = (i / seg) * Math.PI * 2, end = Math.acos(low(Math.cos(az), az));
@@ -166,18 +167,19 @@ const STYLES = [
 ];
 export const HAIR_STYLES = STYLES.length;
 
-export function hairGeometry(style) {
+export function hairGeometry(style, simple = false) {
   const b = new Builder();
+  [shellSeg, shellRows] = simple ? [10, 4] : [16, 6];
   STYLES[style](b);
   return b.build(true);
 }
 
-/** 뒤로 묶은 운동회 머리띠 */
-export function bandGeometry() {
+/** 뒤로 묶은 운동회 머리띠. slot: 자기 색(accent) 또는 팀 색(team) */
+export function bandGeometry(slot = SLOT.accent, simple = false) {
   const b = new Builder();
-  b.add(lathe([[0.37, 0.085], [0.396, 0.09], [0.386, 0.155], [0.36, 0.16]], 16), { ...ACC, m: mat(0, HY, 0, -0.12) });
+  b.add(lathe([[0.37, 0.085], [0.396, 0.09], [0.386, 0.155], [0.36, 0.16]], simple ? 10 : 16), { bone: BONE.head, slot, m: mat(0, HY, 0, -0.12) });
   for (const s of [1, -1]) {
-    b.add(new THREE.BoxGeometry(0.055, 0.24, 0.015), { bone: BONE.tail, slot: SLOT.accent, m: mat(s * 0.05, HY + 0.03, -0.42, 0.45, 0, s * 0.3) });
+    b.add(new THREE.BoxGeometry(0.055, 0.24, 0.015), { bone: BONE.tail, slot, m: mat(s * 0.05, HY + 0.03, -0.42, 0.45, 0, s * 0.3) });
   }
   return b.build(true);
 }
@@ -212,6 +214,58 @@ export function bibGeometry() {
   g.setAttribute("aBone", new THREE.Float32BufferAttribute(new Array(n).fill(BONE.torso), 1));
   g.setAttribute("aSlot", new THREE.Float32BufferAttribute(new Array(n).fill(-1), 1));
   g.setIndex(idx);
+  return g;
+}
+
+/** 팀 조끼. 소매와 옷깃은 자기 옷 색이 그대로 보인다 */
+export function vestGeometry() {
+  const b = new Builder(), T = 11, m = mat(0, 0, 0, 0, 0, 0, 1, 1, 0.82);
+  b.add(lathe([[0.224, 0.655], [0.238, 0.66], [0.232, 0.72], [0.224, 0.82], [0.188, 0.915], [0.1, 0.962]], T), { bone: BONE.torso, slot: SLOT.team, m, shade: (x, y) => 0.84 + 0.16 * clamp01((0.98 - y) / 0.12) });
+  b.add(lathe([[0.2385, 0.715], [0.2395, 0.72], [0.2375, 0.755], [0.236, 0.76]], T), { bone: BONE.torso, color: 0xffffff, m });
+  return b.build(true);
+}
+
+const HAND_Y = DIM.shoulderY - DIM.upperArm - 0.18; // 손 가운데 높이(팔을 내렸을 때)
+
+/** 두 손에 든 응원 막대풍선 */
+export function stickGeometry(simple = false) {
+  const b = new Builder(), seg = simple ? 5 : 7;
+  for (const s of [1, -1]) {
+    const o = { bone: s > 0 ? BONE.foreL : BONE.foreR, m: mat(s * DIM.shoulderX, HAND_Y, 0.02, 0.5) };
+    b.add(lathe([[0.001, -0.66], [0.05, -0.63], [0.068, -0.56], [0.068, -0.12], [0.045, -0.03], [0.03, 0.06], [0.001, 0.07]], seg), { ...o, slot: SLOT.team });
+    b.add(lathe([[0.0705, -0.42], [0.0715, -0.41], [0.0715, -0.33], [0.0705, -0.32]], seg), { ...o, color: 0xffffff });
+  }
+  return b.build(true);
+}
+
+/** 심판의 청기·홍기: 왼손(화면 왼쪽)은 파랑, 오른손은 빨강 */
+export function refereeGeometry() {
+  const b = new Builder();
+  for (const s of [1, -1]) {
+    const bone = s > 0 ? BONE.foreL : BONE.foreR, X = s * DIM.shoulderX, color = s < 0 ? 0x2f7de1 : 0xe8413a;
+    b.add(new THREE.CylinderGeometry(0.014, 0.014, 0.72, 5), { bone, color: 0xfffaf0, m: mat(X, HAND_Y - 0.3, 0.02) });
+    b.add(new THREE.BoxGeometry(0.4, 0.28, 0.014), { bone, color, m: mat(X + s * 0.2, HAND_Y - 0.5, 0.02) });
+  }
+  // 목에 건 호루라기
+  b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), { bone: BONE.torso, color: 0xffd21f, m: mat(0, 0.74, 0.2, 0, 0, Math.PI / 2) });
+  b.add(new THREE.BoxGeometry(0.028, 0.024, 0.06), { bone: BONE.torso, color: 0xffd21f, m: mat(0, 0.755, 0.225) });
+  for (const s of [1, -1]) b.add(new THREE.BoxGeometry(0.014, 0.2, 0.01), { bone: BONE.torso, color: 0x3f2f4f, m: mat(s * 0.045, 0.855, 0.178, -0.2, 0, s * -0.42) });
+  return b.build(true);
+}
+
+/** 받아 온 확성기를 오른손에 쥐여 준다(팔을 들어 입에 대면 앞을 향한다) */
+export function megaphoneGeometry(model) {
+  const g = new THREE.BufferGeometry(), p = model.attributes.position, n = model.attributes.normal, c = model.attributes.color;
+  const m = mat(-DIM.shoulderX, HAND_Y - 0.1, 0.1).multiply(mat(0, 0, 0, 2.7)).multiply(mat(0, -0.14, 0.06, 0, -Math.PI / 2 + Math.PI, 0, 0.86)), nm = new THREE.Matrix3().getNormalMatrix(m);
+  const pos = [], nor = [], col = [], v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    pos.push(...v.fromBufferAttribute(p, i).applyMatrix4(m)); nor.push(...v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize());
+    col.push(c.getX(i), c.getY(i), c.getZ(i));
+  }
+  const add = (k, list, size) => g.setAttribute(k, new THREE.Float32BufferAttribute(list, size));
+  add("position", pos, 3); add("normal", nor, 3); add("color", col, 3);
+  add("aBone", new Array(p.count).fill(BONE.foreR), 1); add("aSlot", new Array(p.count).fill(-1), 1);
+  g.setIndex(model.index);
   return g;
 }
 

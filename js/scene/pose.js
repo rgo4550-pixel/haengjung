@@ -9,12 +9,16 @@ export const DIM = {
 };
 
 // 자세 한 벌에 들어가는 값
-const K = {
+export const K = {
   pelvis: 0, footLz: 1, footLy: 2, footLp: 3, footRz: 4, footRy: 5, footRp: 6,
   lean: 7, twist: 8, roll: 9, armL: 10, abdL: 11, elbL: 12, armR: 13, abdR: 14, elbR: 15,
   headYaw: 16, headPitch: 17, hop: 18, tail: 19,
+  // 넘어지기·줄다리기용. 달리기 자세에서는 모두 0
+  pitch: 20, tilt: 21, // 엉덩이를 축으로 온몸 기울기: +면 앞으로 / 옆으로 (라디안)
+  stretch: 22, // 팔이 늘어나는 비율(0 = 그대로)
+  tuck: 23, // 1이면 다리를 땅이 아니라 몸에 붙여 접는다(구르기)
 };
-export const POSE_N = 20;
+export const POSE_N = 24;
 
 const { sin, cos, acos, atan2, sqrt, min, max, exp, PI } = Math;
 const TAU = PI * 2;
@@ -73,11 +77,11 @@ export function runPose(out, phase, v, style, seed) {
   }
   out[K.headYaw] = -out[K.twist] * 0.85 + 0.05 * sin(phase * 0.7 + seed);
   out[K.headPitch] = -out[K.lean] * 0.75 + 0.03 * bounce;
-  out[K.hop] = 0;
+  out[K.hop] = out[K.pitch] = out[K.tilt] = out[K.stretch] = out[K.tuck] = 0;
   out[K.tail] = 0.35 * power + 0.35 * a * bounce;
 }
 
-function relaxed(out, t, seed) {
+export function relaxed(out, t, seed) {
   out.fill(0);
   const b = sin(t * 2.1 + seed);
   out[K.pelvis] = -0.012 + 0.006 * b;
@@ -162,22 +166,55 @@ export function mixPose(out, a, b, w) {
 
 const L1 = DIM.thigh, L2 = DIM.shin, REACH = L1 + L2 - 0.004;
 
-/** 발 목표 위치 → 엉덩이·무릎·발목 각도 */
-function solveLeg(data, o, pelvis, z, y, pitch) {
+/** 발 목표 위치 → 엉덩이·무릎·발목 각도. tilt만큼 몸이 기울어도 발은 땅 기준 그대로 */
+function solveLeg(data, o, pelvis, z, y, pitch, tilt) {
   const dy = DIM.hipY + pelvis - (DIM.ankleY + y);
   const d = min(REACH, max(0.12, sqrt(z * z + dy * dy)));
   const knee = PI - acos((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2));
   const hip = -(atan2(z, dy) + acos(min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
-  data[o] = hip; data[o + 1] = knee; data[o + 2] = pitch - hip - knee;
+  data[o] = hip - tilt; data[o + 1] = knee; data[o + 2] = pitch - hip - knee;
 }
 
-/** 자세를 셰이더용 칸(pose 텍스처 한 줄, o부터 32칸)에 적는다. 0~7·24~27칸은 characters.js 몫 */
+/** 자세를 셰이더용 칸(pose 텍스처 한 줄, o부터 32칸)에 적는다. 0~6칸과 24칸은 characters.js 몫 */
 export function writePose(data, o, p) {
-  solveLeg(data, o + 8, p[K.pelvis], p[K.footLz], p[K.footLy], p[K.footLp]);
+  const tilt = p[K.pitch] * (1 - p[K.tuck]);
+  solveLeg(data, o + 8, p[K.pelvis], p[K.footLz], p[K.footLy], p[K.footLp], tilt);
   data[o + 11] = p[K.lean];
-  solveLeg(data, o + 12, p[K.pelvis], p[K.footRz], p[K.footRy], p[K.footRp]);
+  solveLeg(data, o + 12, p[K.pelvis], p[K.footRz], p[K.footRy], p[K.footRp], tilt);
   data[o + 15] = p[K.twist];
   data[o + 16] = p[K.armL]; data[o + 17] = p[K.abdL]; data[o + 18] = p[K.elbL]; data[o + 19] = p[K.headYaw];
   data[o + 20] = p[K.armR]; data[o + 21] = p[K.abdR]; data[o + 22] = p[K.elbR]; data[o + 23] = p[K.headPitch];
+  data[o + 7] = p[K.stretch]; data[o + 25] = p[K.pitch]; data[o + 26] = p[K.tilt];
   data[o + 28] = p[K.pelvis]; data[o + 29] = p[K.tail]; data[o + 30] = p[K.roll]; data[o + 31] = p[K.hop];
+}
+
+const HAND = DIM.upperArm + 0.01; // 팔꿈치에서 손 가운데까지
+
+/**
+ * 손을 (x, y, z)에 정확히 갖다 댄다. 좌표는 발밑을 원점으로 한 캐릭터 기준(크기 1, 앞 = +z).
+ * side 1 = 왼손, -1 = 오른손. w(0~1)만큼만 섞는다. writePose 다음에 부른다. → 손이 못 미친 거리
+ */
+export function reachHand(data, o, p, side, x, y, z, w) {
+  // 셰이더가 몸통에 하는 회전을 거꾸로 돌려, 몸통이 똑바로 선 좌표로 옮긴다
+  let c, s, a;
+  y -= DIM.hipY + p[K.pelvis];
+  c = cos(p[K.pitch]); s = sin(p[K.pitch]); a = y * c + z * s; z = z * c - y * s; y = a;
+  c = cos(p[K.tilt]); s = sin(p[K.tilt]); a = x * c + y * s; y = y * c - x * s; x = a;
+  y += DIM.hipY - DIM.waistY;
+  c = cos(p[K.lean]); s = sin(p[K.lean]); a = y * c + z * s; z = z * c - y * s; y = a;
+  c = cos(p[K.twist]); s = sin(p[K.twist]); a = x * c - z * s; z = z * c + x * s; x = a;
+  c = cos(p[K.roll]); s = sin(p[K.roll]); a = x * c + y * s; y = y * c - x * s; x = a;
+  x -= side * DIM.shoulderX; y -= DIM.shoulderY - DIM.waistY;
+
+  const k = 1 + p[K.stretch], U = DIM.upperArm * k, F = HAND * k;
+  const far = sqrt(x * x + y * y + z * z), d = min((U + F) * 0.998, max(0.05, far)), fit = d / max(far, 1e-4);
+  x *= fit; y *= fit; z *= fit;
+  const elbow = -acos(max(-1, min(1, (d * d - U * U - F * F) / (2 * U * F))));
+  const down = U + F * cos(elbow), front = -F * sin(elbow);
+  const spread = Math.asin(max(-1, min(1, x / down))), low = -down * cos(spread);
+  let swing = atan2(z, y) - atan2(front, low);
+  if (swing > PI * 0.7) swing -= TAU; else if (swing < -PI * 1.3) swing += TAU;
+  const q = o + (side > 0 ? 16 : 20);
+  data[q] += (swing - data[q]) * w; data[q + 1] += (side * spread - data[q + 1]) * w; data[q + 2] += (elbow - data[q + 2]) * w;
+  return far - d;
 }

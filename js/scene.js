@@ -1,11 +1,14 @@
 // 3D 화면 전체를 묶는 파일. 약속된 함수는 docs/ARCHITECTURE.md의 scene.js 항목 참고.
 // setViewport({bottom, top}): 위쪽 순위판과 아래쪽 버튼 판 사이의 빈 띠에 장면을 맞춘다.
+// 줄다리기 화면('tug-lobby' | 'tug-match' | 'tug-podium')과 scene.tug은 js/scene/tug.js 머리말 참고.
 // 추가 기능(선택): scene.pause(true) → 그리기만 멈춤, scene.lost → 그래픽 장치가 끊긴 상태인지
 import * as THREE from "./vendor/three.module.min.js";
 import { MAX_PLAYERS } from "./config.js";
 import { Characters } from "./scene/characters.js";
 import { Director } from "./scene/cameras.js";
 import { Effects } from "./scene/effects.js";
+import { Tug } from "./scene/tug.js";
+import { FIELD } from "./scene/tug-field.js";
 import { Tags } from "./scene/tags.js";
 import { World } from "./scene/world.js";
 
@@ -13,6 +16,7 @@ const DPR_CAP = [1, 1.5, 2];
 // 화질 0, 1, 2의 선수 모형: near(m)보다 가까우면 자세한 몸(최대 cap명), shade(m)보다 가까우면 달리는 모양 그림자
 const LOD_RACE = [{ near: 0, cap: 0, shade: 0 }, { near: 6, cap: 5, shade: 15 }, { near: 12, cap: 18, shade: 70 }];
 const LOD_CALM = [{ near: 4, cap: 4, shade: 0 }, { near: 10, cap: 10, shade: 24 }, { near: 16, cap: 24, shade: 70 }];
+const LOD_TUG = [{ near: 5, cap: 4, shade: 12 }, { near: 10, cap: 9, shade: 22 }, { near: 14, cap: 20, shade: 60 }];
 const TITLE_RUNNERS = Array.from({ length: 14 }, (_, i) => i);
 const FONT_SAMPLE = "행정초등학교 나0123456789mSTARTFINISH";
 
@@ -35,6 +39,7 @@ export function createScene(canvas) {
   const fx = new Effects(scene, ch);
   const tags = new Tags(scene, ch);
   const director = new Director(ch);
+  const tug = new Tug(scene, ch, fx, tags, world, director);
 
   let mode = "title", quality = 1, hudTop = 0, bottom = 0, roster = new Map(), myIdx = -1;
   let lost = false, paused = false, width = 0, height = 0, ratio = 0, entrantKey = -1;
@@ -62,6 +67,7 @@ export function createScene(canvas) {
   /** 지금 화면에 서 있어야 할 선수 목록 */
   function refreshPresent(x) {
     if (mode === "title") return ch.setPresent(TITLE_RUNNERS);
+    if (mode.startsWith("tug")) return tug.refresh(seats.filter((i) => roster.get(i).online !== false), myIdx);
     if (mode === "lobby" || mode === "podium") ch.setPresent(seats.slice());
     else {
       const list = [];
@@ -103,34 +109,43 @@ export function createScene(canvas) {
     fx.leader = top[0];
   }
 
+  // 줄다리기: 이긴 팀 머리 위로 꽃가루
+  let wonAt = 0;
+  function cheerWinners(state) {
+    if (mode !== "tug-match" || state?.phase !== "over" || wonAt || tug.over < (state.how === "ko" ? 1.7 : 0.5)) return;
+    wonAt = 1; const [l, r] = tug.crowdBox("win"); fx.setConfetti(true, FIELD.x + (l + r) / 2, FIELD.z);
+  }
+
   ch.setQuality(quality); refreshPresent(null);
 
   // 대기실과 시상식에서 처음 쓰는 셰이더를 첫 화면에서 미리 만들어, 장면이 바뀔 때 멈칫하지 않게 한다
-  const warmUp = setTimeout(() => { if (!lost) renderer.compile(scene, director.camera); }, 1200);
+  const compile = () => { if (!lost) renderer.compile(scene, director.camera); };
+  const warmUp = setTimeout(compile, 1200);
+  tug.onModels = compile;
 
   return {
     setRoster(map, me) {
       roster = map; myIdx = me ?? -1;
       seats.length = 0; for (const i of map.keys()) if (i >= 0 && i < MAX_PLAYERS) seats.push(i);
       seats.sort((a, b) => a - b);
-      ch.myIdx = mode === "title" ? -1 : myIdx;
       tags.setRoster(roster, myIdx); loadFonts();
-      if (mode === "lobby" || mode === "podium") refreshPresent(null);
+      if (!mode.startsWith("tug")) ch.myIdx = mode === "title" ? -1 : myIdx;
+      if (mode === "lobby" || mode === "podium" || mode.startsWith("tug")) refreshPresent(null);
       else entrantKey = -1;
     },
 
     setMode(next) {
       if (next === mode) return;
       const fromRace = mode === "race" || mode === "watch", toRace = next === "race" || next === "watch";
-      mode = next; director.setMode(next); entrantKey = -1;
+      mode = next; director.setMode(next); entrantKey = -1; tug.setMode(next);
       if (next === "lobby" || (toRace && !fromRace)) ch.resetRace();
       if (next !== "podium") { ch.clearPodium(); fx.setConfetti(false); world.rays.material.uniforms.uShow.value = 0; }
-      world.podium.visible = next === "podium"; tags.timer = 0; tags.alpha.fill(0);
+      world.podium.visible = next === "podium"; wonAt = 0; tags.timer = 0; tags.alpha.fill(0);
       if (!toRace) { refreshPresent(null); fx.leader = -1; tags.rankOf.fill(0); }
-      ch.myIdx = next === "title" ? -1 : myIdx;
+      if (!next.startsWith("tug")) ch.myIdx = next === "title" ? -1 : myIdx;
     },
 
-    update(dt, { x, v, finish }) {
+    update(dt, { x, v, finish, tug: state }) {
       dt = Math.min(0.1, Math.max(0, dt));
       if (racing()) {
         const key = countEntrants(x);
@@ -138,9 +153,10 @@ export function createScene(canvas) {
         findTop(x, finish);
       }
       resize();
-      ch.update(dt, mode, x, v, finish, director);
+      if (mode.startsWith("tug")) { tug.update(dt, state); cheerWinners(state); }
+      else ch.update(dt, mode, x, v, finish, director);
       director.update(dt);
-      ch.sortByView(director.camera, (racing() ? LOD_RACE : LOD_CALM)[quality]);
+      ch.sortByView(director.camera, (racing() ? LOD_RACE : mode === "tug-match" ? LOD_TUG : LOD_CALM)[quality]);
       fx.update(dt, mode, director); world.update(dt, director.pos);
       tags.update(dt, director.camera, mode, width, height, bottom, hudTop);
       const rays = world.rays.material.uniforms.uShow;
@@ -148,7 +164,16 @@ export function createScene(canvas) {
       if (!lost && !paused) renderer.render(scene, director.camera);
     },
 
-    punch(power = 0.5) { director.punch(power); fx.punch(power); },
+    punch(power = 0.5) { director.punch(mode === "tug-match" ? power * 0.6 : power); if (mode === "tug-match") tug.punch(power); else fx.punch(power); },
+
+    tug: {
+      setMatch(match) { tug.setMatch(match); fx.setConfetti(false); wonAt = 0; },
+      cheer(power) { tug.cheer(power); },
+      showPodium(teams, stage) {
+        tug.showPodium(teams, stage); tags.timer = 0;
+        if ((stage === 3) !== fx.confetti.visible) fx.setConfetti(stage === 3, FIELD.x, FIELD.z);
+      },
+    },
 
     showPodium(ranking, stage) {
       ch.setPodium(ranking, stage); director.setStage(stage);

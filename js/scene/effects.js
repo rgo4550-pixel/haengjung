@@ -4,7 +4,7 @@ import { Builder, mat } from "./geo.js";
 import { crownGeometry } from "./models.js";
 import { PODIUM } from "./world.js";
 
-const DUST = 72, CONFETTI = 260;
+const DUST = 110, CONFETTI = 260;
 
 export class Effects {
   constructor(scene, ch) {
@@ -70,9 +70,16 @@ void main(){ float t = uAge * (.75 + aSeed.w * .5) + aSeed.y * 5.; float fall = 
     this.dustBorn.needsUpdate = this.dustDir.needsUpdate = true;
   }
 
+  /** 아무 곳에나 먼지 한 뭉치: 위치, 퍼지는 방향, 크기 */
+  dustAt(x, y, z, dx, dy, dz, size) {
+    const k = this.next; this.next = (k + 1) % DUST;
+    this.dustBorn.setXYZW(k, x, y, z, this.time.value); this.dustDir.setXYZW(k, dx, dy, dz, size);
+    this.dustBorn.needsUpdate = this.dustDir.needsUpdate = true;
+  }
+
   punch(power) { const me = this.ch.myIdx; if (me >= 0 && this.ch.speed[me] > 0.8 && !this.ch.arrived[me]) this.puff(me, 0.35 + power * 0.65); }
 
-  setConfetti(on) { this.confetti.visible = on; this.confettiAge.value = 0; }
+  setConfetti(on, x = 0, z = PODIUM.z) { this.confetti.visible = on; this.confettiAge.value = 0; this.confetti.position.set(x, 0, z); }
 
   /** 이름표(화면에서 약 30px) 바로 위의 높이(m) */
   above(o, view) {
@@ -90,12 +97,12 @@ void main(){ float t = uAge * (.75 + aSeed.w * .5) + aSeed.y * 5.; float fall = 
       if (ch.speed[i] > 4 && !ch.arrived[i]) this.puff(i, 0.3);
     }
 
-    const showMe = me >= 0 && mode !== "title" && mode !== "podium" && ch.has(me);
+    const showMe = me >= 0 && mode !== "title" && mode !== "podium" && mode !== "tug-podium" && ch.has(me);
     this.ring.visible = this.arrow.visible = showMe;
     if (showMe) {
-      const o = me * 32, s = D[o + 4], lift = this.above(o, view), pulse = 1 + 0.07 * Math.sin(t * 6);
+      const o = me * 32, s = D[o + 4], lift = this.above(o, view), lie = Math.sin(D[o + 25]) * 1.1 * s, pulse = 1 + 0.07 * Math.sin(t * 6);
       this.ring.position.set(D[o], 0.05, D[o + 2]); this.ring.scale.set(s * pulse * 0.85, 1, s * pulse * 0.85);
-      this.arrow.position.set(D[o], D[o + 31] * s + lift + 0.08 * Math.sin(t * 5), D[o + 2]); this.arrow.rotation.y = t * 2.4; this.arrow.scale.setScalar((lift - 1.9 * s) * 0.78); // 화면에서 늘 13px쯤
+      this.arrow.position.set(D[o] + Math.sin(D[o + 3]) * lie, D[o + 31] * s + lift - 1.14 * s * (1 - Math.max(0, Math.cos(D[o + 25]) * Math.cos(D[o + 26]))) + 0.08 * Math.sin(t * 5), D[o + 2] + Math.cos(D[o + 3]) * lie); this.arrow.rotation.y = t * 2.4; this.arrow.scale.setScalar((lift - 1.9 * s) * 0.78); // 화면에서 늘 13px쯤
     }
     const king = mode === "podium" ? (ch.podiumAt[0] >= 0 ? ch.podiumIdx[0] : -1) : racing ? this.leader : -1;
     this.crown.visible = king >= 0 && ch.has(king);

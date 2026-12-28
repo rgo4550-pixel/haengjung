@@ -42,8 +42,9 @@ export class Tags {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { uPose: characters.uniforms.uPose, uTex: { value: this.tex }, uView: this.view },
       vertexShader: `uniform highp sampler2D uPose; uniform vec2 uView; attribute vec4 aInfo; varying vec2 vUv; varying float vA;
-void main(){ int i = int(aInfo.x + .5); vec4 r = texelFetch(uPose, ivec2(0, i), 0), m = texelFetch(uPose, ivec2(1, i), 0), b = texelFetch(uPose, ivec2(7, i), 0);
-  vec4 c = projectionMatrix * viewMatrix * vec4(r.x, r.y + (1.86 + texelFetch(uPose, ivec2(6, i), 0).x + b.w * .6) * m.x, r.z, 1.);
+void main(){ int i = int(aInfo.x + .5); vec4 r = texelFetch(uPose, ivec2(0, i), 0), m = texelFetch(uPose, ivec2(1, i), 0), b = texelFetch(uPose, ivec2(7, i), 0), whole = texelFetch(uPose, ivec2(6, i), 0);
+  float lie = sin(whole.y) * 1.1 * m.x; // 누운 사람은 이름표도 머리를 따라간다
+  vec4 c = projectionMatrix * viewMatrix * vec4(r.x + sin(r.w) * lie, r.y + (.72 + 1.14 * max(0., cos(whole.y) * cos(whole.z)) + whole.x + b.w * .6) * m.x, r.z + cos(r.w) * lie, 1.);
   bool badge = position.z > .5; float h = clamp(560. / c.w, 19., 27.);
   vec2 px = vec2(position.x * h * 4., position.y * h);
   if (badge) px = vec2(position.x * h * 1.15 - aInfo.z * h * 2. - h * .3, (position.y - .5) * h * 1.15 + h * .5);
@@ -58,6 +59,7 @@ void main(){ int i = int(aInfo.x + .5); vec4 r = texelFetch(uPose, ivec2(0, i), 
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 50; scene.add(this.mesh);
     this.me = -1; this.drawBadges();
+    this.only = null; // 줄다리기: 이름표를 보일 사람만 고르는 함수
   }
 
   drawBadges() {
@@ -101,12 +103,13 @@ void main(){ int i = int(aInfo.x + .5); vec4 r = texelFetch(uPose, ivec2(0, i), 
   choose(camera, mode, w, h, hidden, ceiling) {
     const { ch, want, score, v, candidates: C } = this, D = ch.data;
     want.fill(0); C.length = 0;
-    const max = mode === "podium" ? 4 : SHOW - 3;
+    const max = mode === "podium" ? 4 : mode === "tug-match" ? 5 : mode === "tug-podium" ? 8 : SHOW - 3;
     for (const i of ch.present) {
-      const o = i * 32; if (D[o + 4] < 0.3) continue;
+      const o = i * 32; if (D[o + 4] < 0.3 || i >= MAX_PLAYERS || (this.only && i !== this.me && !this.only(i))) continue;
       const onStep = ch.podiumIdx.indexOf(i) >= 0 && ch.podiumAt[ch.podiumIdx.indexOf(i)] >= 0;
       if (mode === "podium" && !onStep && i !== this.me) continue;
-      v.set(D[o], D[o + 1] + 2.4, D[o + 2]).applyMatrix4(camera.matrixWorldInverse);
+      const lie = Math.sin(D[o + 25]) * 1.1 * D[o + 4];
+      v.set(D[o] + Math.sin(D[o + 3]) * lie, D[o + 1] + (mode === "tug-match" ? 1.9 : 2.4), D[o + 2] + Math.cos(D[o + 3]) * lie).applyMatrix4(camera.matrixWorldInverse);
       const dist = -v.z; if (dist < 2.5) continue;
       v.applyMatrix4(camera.projectionMatrix);
       if (Math.abs(v.x) > 0.96 || v.y > ceiling || v.y < hidden) continue;

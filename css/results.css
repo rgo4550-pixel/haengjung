@@ -1,0 +1,174 @@
+/* 최종 결과: 하늘의 우승 무대에서 벚꽃길, 잔디, 운동장으로 내려가는 한 장의 그림(js/ui/results.js) */
+.s-results { display: flex; flex-direction: column; background: #7fd0f7; }
+.fin { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; pointer-events: auto; }
+.fin-part { position: relative; padding: 20px 14px 40px; overflow: hidden; }
+.fin-part.sky { background: linear-gradient(#58bdf3, #b9e8ff 62%, #e6f8ff); }
+.fin > .sky:first-child { padding: calc(var(--top) - 2px) 12px 22px; }
+.fin-part.bloom { background: linear-gradient(#ffc9dc, #ffe6ef); }
+.fin-petals i { position: absolute; width: 17px; height: 17px; border-radius: 100% 12% 100% 40%; background: #ff9dbf; opacity: .55; }
+.fin > .fin-part:last-child { flex: 1 0 auto; } .fin > .fin-part { flex: none; }
+.fin-part.field { background: linear-gradient(#a6df7c, #7cc957); }
+.fin-part > .sign { z-index: 1; margin: 0 auto; }
+.fin-note { position: relative; z-index: 1; margin-top: 3px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink-deep); }
+.fin-note.low { margin-top: 10px; }
+.fin-rays { position: absolute; left: 50%; top: 210px; width: 1100px; height: 1100px; margin: -550px 0 0 -550px; background: repeating-conic-gradient(rgba(255, 255, 255, .34) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(#000 10%, transparent 52%); mask: radial-gradient(#000 10%, transparent 52%); }
+.crew { display: block; flex: none; width: 66px; aspect-ratio: 132 / 196; background: url("../assets/art/crew.webp") 0 0 / 1000% 1000%; }
+
+/* ---------- 우승 무대 ---------- */
+.fin-stage { position: relative; z-index: 1; display: grid; justify-items: center; }
+.fin-emblem { position: relative; margin-top: 30px; animation: fin-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fin-emblem .team-face { width: 124px; height: 124px; box-shadow: 0 0 0 6px #fff, 0 0 0 11px var(--ink-deep), 0 17px 0 -1px var(--ink-deep); }
+.fin-emblem img { position: absolute; left: 50%; top: -47px; width: 78px; margin-left: -39px; transform: rotate(-5deg); }
+.fin-champion.sign { margin-top: 2px; z-index: 1; animation: fin-pop .6s .1s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fin-crowd { position: relative; z-index: 1; margin: -10px 0 -13px; }
+.fin-crowd div { display: flex; justify-content: center; }
+.fin-crowd .crew { margin: 0 -2px; animation: fin-hop .5s ease-in-out 4 alternate; }
+.fin-crowd .crew:nth-child(even) { animation-delay: .25s; }
+.fin-crowd .back { margin-bottom: -58px; }
+.fin-crowd .back .crew { width: 60px; margin: 0 4px; }
+.fin-lip { width: min(100%, 372px); height: 30px; border: 4px solid var(--ink-deep); border-radius: 12px; background: linear-gradient(rgba(255, 255, 255, .5) 0 8px, transparent 8px), var(--team); }
+
+/* ---------- 올라가는 대진표 ---------- */
+.fin-climb { position: relative; }
+.fin-wires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+.fin-wires > path { stroke-dasharray: 1; animation: fin-draw .35s calc(.35s + var(--at) * .28s) ease-out both; }
+.fin-score { display: flex; align-items: center; justify-content: space-around; border: 3px solid var(--ink-deep); border-radius: 12px; background: #fff; font-family: var(--title); line-height: 1; font-variant-numeric: tabular-nums; }
+.fin-score b { flex: 1; font-weight: 400; text-align: center; }
+.fin-score i { font-style: normal; color: var(--ink-deep); }
+.fin-score .lost { color: #8c8297; }
+.fin-score.climb { position: absolute; height: var(--bar); font-size: var(--font); transform: translateX(-50%); animation: fin-bar .4s calc(.3s + var(--at) * .28s) cubic-bezier(.2, 1.6, .4, 1) both; }
+.fin-score.climb.fine { font-size: calc(var(--font) * .8); }
+.fin-score.final { box-shadow: 0 0 0 4px var(--yellow); }
+.fin-leaf { position: absolute; display: grid; justify-items: center; transform: translateX(-50%); }
+.fin-leaf .team-face { box-shadow: 0 0 0 3px var(--ink-deep); }
+.fin-leaf strong { margin-top: 6px; font-family: var(--title); font-weight: 400; font-size: 16px; line-height: 1.2; white-space: nowrap; color: var(--ink-deep); }
+.fin-leaf.lost .team-face { filter: grayscale(1); opacity: .5; }
+.fin-leaf.lost strong { color: #5f6f7c; }
+.fin-leaf small { padding: 1px 7px 2px; border-radius: 99px; background: var(--ink-deep); color: var(--yellow); font-size: 11px; font-weight: 900; line-height: 1.3; white-space: nowrap; }
+.fin-leaf.mine .team-face { filter: none; opacity: 1; box-shadow: 0 0 0 3px var(--ink-deep), 0 0 0 7px var(--yellow); }
+.fin-leaf.mine strong { color: var(--ink-deep); }
+
+/* ---------- 경기 결과 ---------- */
+.fin-matches { position: relative; display: grid; gap: 14px; margin-top: 14px; }
+.fin-round { justify-self: center; margin: 6px 0 -4px; font-family: var(--title); font-weight: 400; font-size: 21px; line-height: 1.2; color: var(--ink-deep); }
+.fin-match { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr); align-items: center; }
+.fin-side { display: flex; align-items: center; gap: 8px; min-width: 0; height: 54px; border: 3px solid var(--ink-deep); color: #fff; }
+.fin-side.a { border-radius: 27px 0 0 27px; border-right: 0; }
+.fin-side.b { flex-direction: row-reverse; border-radius: 0 27px 27px 0; border-left: 0; }
+.fin-side .team-face { width: 52px; height: 52px; margin: 0 -2px 0 -5px; box-shadow: 0 0 0 3px var(--ink-deep); }
+.fin-side.b .team-face { margin: 0 -5px 0 -2px; }
+.fin-side strong { font-family: var(--title); font-weight: 400; font-size: 20px; white-space: nowrap; }
+.fin-side.won strong { text-shadow: 0 0 3px var(--ink-deep), 0 1px 2px var(--ink-deep), 0 0 1px var(--ink-deep); }
+.fin-side.lost { background: #ece7ef; color: #6f6379; }
+.fin-side.lost .team-face { filter: grayscale(1); opacity: 1; }
+.fin-match .fin-score { z-index: 1; height: 62px; padding: 0 3px; border-radius: 16px; font-size: 28px; }
+.fin-match .fine { font-size: 20px; }
+.fin-match .fin-score small { font-size: 21px; color: var(--ink-deep); }
+.fin-match:has(.fin-ko) { margin-bottom: 12px; }
+.fin-ko { position: absolute; left: 50%; bottom: -15px; z-index: 2; transform: translateX(-50%) rotate(-2deg); padding: 1px 12px 2px; border: 3px solid var(--ink-deep); border-radius: 99px; background: var(--red); color: #fff; font-family: var(--title); font-size: 15px; white-space: nowrap; }
+.fin-ko.close { background: var(--ink-deep); }
+.fin-match.mine::before { content: ""; position: absolute; inset: -5px -5px; border-radius: 34px; background: var(--yellow); }
+.fin-match.mine > * { z-index: 1; }
+
+/* ---------- 팀 ---------- */
+.fin-team { position: relative; margin-top: 11px; border: 3px solid var(--ink-deep); border-radius: 20px; background: #fff; overflow: hidden; }
+.fin-note + .fin-team { margin-top: 14px; }
+.fin-team summary { display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 5px 12px 5px 8px; list-style: none; cursor: pointer; }
+.fin-team summary::-webkit-details-marker { display: none; }
+.fin-team.mine summary { background: var(--yellow); }
+.fin-team .team-face { width: 48px; height: 48px; box-shadow: 0 0 0 2px var(--ink-deep); }
+.fin-no { flex: none; display: grid; place-items: center; width: 40px; font-family: var(--title); font-size: 22px; line-height: 1; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+.fin-no .medal { width: 42px; }
+.fin-team-words { flex: 1; min-width: 0; display: grid; line-height: 1.2; color: var(--ink-deep); }
+.fin-team-words strong { font-family: var(--title); font-weight: 400; font-size: 23px; }
+.fin-team-words small { font-size: 13px; font-weight: 700; }
+.fin-team b { font-family: var(--title); font-weight: 400; font-size: 21px; color: var(--ink-deep); }
+.fin-caret { width: 20px; color: var(--ink-deep); transition: transform .2s; }
+[open] .fin-caret { transform: rotate(180deg); }
+.fin-team ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 2px; padding: 10px 6px 12px; }
+.fin-team li { display: grid; justify-items: center; align-content: start; font-size: 12px; font-weight: 700; line-height: 1.25; text-align: center; color: var(--ink-deep); }
+.fin-team li .crew { width: 52px; }
+.fin-team li span { max-width: 100%; padding: 1px 4px; border-radius: 8px; overflow-wrap: anywhere; }
+.fin-team li.me span { background: var(--yellow); font-weight: 900; }
+
+/* ---------- 시상대 ---------- */
+.fin-podium { position: relative; z-index: 1; padding-top: 250px; }
+.fin-podium-ground { position: relative; width: 460px; max-width: 124%; left: 50%; transform: translateX(-50%); }
+.fin-podium-ground > img { display: block; width: 100%; }
+/* 발이 단 위에 오는 높이는 podium.webp의 단 높이(%)에 맞춘 값 */
+.fin-star { position: absolute; display: grid; justify-items: center; width: 40%; margin-left: -20%; animation: fin-rise .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.fin-star .crew { width: 88px; margin-top: 1px; }
+.fin-star.p1 { left: 50%; bottom: 87%; z-index: 2; animation-delay: .5s; }
+.fin-star.p1 .crew { width: 108px; }
+.fin-star.p2 { left: 28.4%; bottom: 71%; z-index: 3; animation-delay: .25s; }
+.fin-star.p3 { left: 71.6%; bottom: 57%; z-index: 3; }
+.fin-star-label { padding: 2px 10px 4px; border: 3px solid var(--ink-deep); border-radius: 14px; background: #fff; text-align: center; font-family: var(--title); line-height: 1.15; white-space: nowrap; color: var(--ink-deep); }
+.fin-star-label strong { display: block; font-weight: 400; font-size: 19px; }
+.fin-star-label strong.long { font-size: 15px; }
+.fin-star-label span { font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.p1 .fin-star-label { background: var(--yellow); }
+.p1 .fin-star-label strong { font-size: 26px; } .p1 .fin-star-label strong.long { font-size: 21px; }
+.p1 .fin-star-label span { font-size: 18px; color: var(--ink-deep); }
+.fin-star-crown { width: 50px; margin: 2px 0 -27px; z-index: 1; }
+
+/* ---------- 4등부터 ---------- */
+.fin-rows { position: relative; border: 3px solid var(--ink-deep); border-radius: 20px; background: #fff; overflow: hidden; }
+.fin-rows li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 14px 4px 6px; color: var(--ink-deep); }
+.fin-rows li:nth-child(even) { background: #eef8ff; }
+.field .fin-rows li:nth-child(even) { background: #f0f9e8; }
+.fin-rows li.mine, .field .fin-rows li.mine { background: var(--yellow); }
+.fin-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; }
+.fin-value { font-family: var(--title); font-size: 20px; line-height: 1.15; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-value small { display: block; font-family: var(--body); font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.fin-end { padding-top: 16px; text-align: center; font-weight: 700; color: var(--ink-deep); }
+
+/* ---------- 언제나 보이는 내 결과 ---------- */
+.fin-foot { position: relative; z-index: 1; flex: none; padding-bottom: env(safe-area-inset-bottom); border-top: 4px solid var(--ink-deep); background: var(--ink-deep); }
+.fin-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--yellow); }
+.fin-mine { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 62px; padding: 5px 11px; text-align: left; color: var(--ink-deep); }
+.fin-mine + .fin-mine { border-left: 3px solid var(--ink-deep); background: #fff; }
+.fin-mine .team-face, .fin-mine .face { flex: none; width: 42px; height: 42px; box-shadow: 0 0 0 2px var(--ink-deep); }
+.fin-mine-words { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.fin-mine small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; }
+.fin-mine strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--title); font-weight: 400; font-size: 19px; }
+.fin-mine b { flex: none; font-family: var(--title); font-weight: 400; font-size: 23px; white-space: nowrap; }
+.run .fin-mine { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; min-height: 76px; padding: 6px 16px; gap: 0 12px; }
+.run .fin-mine > .face { grid-row: 1 / 3; width: 52px; height: 52px; }
+.run .fin-mine-words { grid-row: 1 / 3; }
+.run .fin-mine strong { order: -1; font-size: 22px; }
+.run .fin-mine small { font-size: 14px; white-space: normal; word-break: keep-all; }
+.run .fin-mine b { align-self: end; font-size: 32px; line-height: 1; text-align: right; }
+.fin-mine-time { align-self: start; font-family: var(--title); font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 5px 8px; }
+.fin-tabs button { min-height: 44px; border-radius: 12px; color: #fff; font-family: var(--title); font-size: 18px; }
+.fin-tabs [aria-pressed="true"] { background: var(--yellow); color: var(--ink-deep); }
+.fin :focus-visible, .fin-foot :focus-visible { outline-color: var(--ink-deep); outline-offset: -4px; }
+.fin-tabs :focus-visible { outline-color: #fff; }
+
+.fin-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fin-confetti i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 3px; background: var(--c); animation: fin-fall var(--t) var(--d) linear both; }
+@keyframes fin-fall { to { transform: translate3d(24px, 760px, 0) rotate(var(--r)); opacity: .2; } }
+@keyframes fin-pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes fin-hop { to { transform: translateY(-7px); } }
+@keyframes fin-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fin-bar { from { transform: translateX(-50%) scale(.3); opacity: 0; } }
+@keyframes fin-rise { from { transform: translateY(40px); opacity: 0; } }
+
+@media (max-width: 374px) {
+  .fin-match { grid-template-columns: minmax(0, 1fr) 106px minmax(0, 1fr); }
+  .fin-match .fin-score { font-size: 26px; } .fin-match .fine { font-size: 18px; }
+  .fin-side .team-face { width: 48px; height: 48px; } .fin-side strong { font-size: 18px; }
+  .fin-mine + .fin-mine, .fin-mine:not(:only-child) { gap: 6px; padding-inline: 7px; }
+  .fin-mine:not(:only-child) .team-face, .fin-mine:not(:only-child) .face { width: 32px; height: 32px; }
+  .fin-mine:not(:only-child) strong { font-size: 17px; } .fin-mine:not(:only-child) b { font-size: 19px; }
+}
+@media (max-height: 700px) {
+  .fin-lip { height: 22px; }
+  /* 낮은 화면에서는 대진표까지 한눈에 들어오게 무대를 줄인다 */
+  .fin-part:first-child > .fin-note:not(.low) { display: none; }
+  .fin-emblem { margin-top: 24px; } .fin-emblem .team-face { width: 84px; height: 84px; }
+  .fin-emblem img { width: 58px; top: -34px; margin-left: -29px; }
+  .fin-champion.sign { --size: 46px; }
+  .fin-part > .sign { --size: 36px; }
+  .fin-crowd .crew { width: 52px; } .fin-crowd .back .crew { width: 48px; } .fin-crowd .back { display: none; }
+}

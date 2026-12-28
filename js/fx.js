@@ -9,9 +9,16 @@
 //  - onTap(ts, pos): pos는 {x, y} 화면(client) 좌표. 매번 같은 객체를 다시 쓰므로 보관하지 말 것
 //  - fx.fever: 빠른 연타가 이어지는 중이면 true
 //  - fx.setQuality(0|1|2): 파티클 양과 해상도, fx.clear(): 화면의 이펙트 모두 지우기
+//  - fx.tapBurst(x, y, power, kind): kind "run"(기본) | "pull" 밧줄 올과 흙먼지 | "cheer" 하트와 음표
+//  - sound.play("pull" | "cheer", {power}): 줄다리기의 연타 소리(당기기, 손뼉). "tap"처럼 겹침을 제한한다
+//  - sound.prepare("run" | "tug"): 그 게임의 녹음 소리와 곡을 미리 받는다. 게임에 들어갈 때 한 번 부른다
+//  - sound.ambience(0..1): 관중석 소리. 매 프레임 불러도 된다. 0이면 멈춘다
 //  - 첫 터치에서 소리가 자동으로 켜지므로 sound.unlock()을 빠뜨려도 동작한다
 
 import { createMusic } from "./music.js";
+import { BURSTS, allWords, wordStart, drawExtras } from "./fx/bursts.js";
+import { LOOKS, LOOK_CSS, lookOf, buildCoil } from "./fx/looks.js";
+import { createSamples, LOOP } from "./fx/samples.js";
 
 const clamp01 = (n) => (n > 0 ? (n < 1 ? n : 1) : 0);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -91,6 +98,7 @@ const PAD_HTML = `
 <div class="fx-rig">
   <div class="fx-heat fx-heat-a"></div><div class="fx-heat fx-heat-b"></div>
   <div class="fx-base"></div>
+  <div class="fx-coil"><svg viewBox="0 0 380 380" aria-hidden="true"></svg></div>
   <svg class="fx-gauge" viewBox="0 0 390 260" aria-hidden="true"></svg>
   <div class="fx-lip"></div><div class="fx-well"></div>
   <div class="fx-clip"><div class="fx-cap">
@@ -145,11 +153,11 @@ function buzz(ms) {
   }
 }
 
-export function createTapButton(host, { onTap }) {
+export function createTapButton(host, { onTap, label: firstLabel = "달려!" }) {
   if (!document.getElementById("fx-style")) {
     const style = document.createElement("style");
     style.id = "fx-style";
-    style.textContent = CSS;
+    style.textContent = CSS + LOOK_CSS;
     document.head.append(style);
   }
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -170,6 +178,8 @@ export function createTapButton(host, { onTap }) {
   const label = $(".fx-label span");
   const heatA = $(".fx-heat-a");
   const heatB = $(".fx-heat-b");
+  const coil = $(".fx-coil svg");
+  buildCoil(coil);
   const steps = buildGauge($(".fx-gauge"));
   const rings = [...pad.querySelectorAll(".fx-ring")].map((el) => ({ el, age: 1 }));
 
@@ -187,6 +197,10 @@ export function createTapButton(host, { onTap }) {
   let ringTurn = 0;
   let raf = 0;
   let last = 0;
+  let text = firstLabel;
+  let look = LOOKS[lookOf(text)];
+  let coilGoal = 0; // 밧줄이 감긴 각도(도)
+  let coilNow = 0;
 
   const restDepth = () => (enabled ? 0 : 0.62); // 잠긴 버튼은 반쯤 들어가 있다
 
@@ -199,6 +213,7 @@ export function createTapButton(host, { onTap }) {
     gloss.style.opacity = (0.95 - 0.5 * clamp01(d)).toFixed(3);
     dark.style.opacity = (0.8 * clamp01(d)).toFixed(3);
     flashEl.style.opacity = flash.toFixed(3);
+    if (look.turn) coil.style.transform = `rotate(${coilNow.toFixed(2)}deg)`;
     for (const ring of rings) {
       if (ring.age > 1) continue;
       const k = ring.age;
@@ -214,15 +229,16 @@ export function createTapButton(host, { onTap }) {
     last = now;
     const pressed = held.size > 0 || now < holdUntil;
     const target = pressed && enabled ? 0.9 : restDepth();
-    const stiff = pressed ? 5200 : 3000;
-    const damp = pressed ? 110 : 44;
+    const stiff = pressed ? 5200 : look.stiff;
+    const damp = pressed ? 110 : look.damp;
     for (let left = dt; left > 0; left -= 0.004) {
       const h = Math.min(0.004, left);
       speed += ((target - depth) * stiff - speed * damp) * h;
       depth += speed * h;
     }
     flash = Math.max(0, flash - dt * 9);
-    let busy = now < holdUntil || flash > 0;
+    coilNow += (coilGoal - coilNow) * Math.min(1, dt * 16);
+    let busy = now < holdUntil || flash > 0 || coilGoal - coilNow > 0.1;
     for (const ring of rings) {
       if (ring.age < 1) {
         ring.age = Math.min(1, ring.age + dt * 4.2);
@@ -263,7 +279,8 @@ export function createTapButton(host, { onTap }) {
     const counted = onTap(timeStamp, pos) !== false;
     flash = counted ? 0.45 + 0.35 * heat : 0.12;
     if (counted) {
-      buzz(heat > 0.75 ? 16 : 11);
+      buzz(look.buzz[heat > 0.75 ? 1 : 0]);
+      coilGoal += look.turn;
       if (!calm()) {
         rings[ringTurn].age = 0;
         rings[ringTurn].el.style.borderColor = heatColor(heat);
@@ -333,8 +350,10 @@ export function createTapButton(host, { onTap }) {
   function showState() {
     pad.classList.toggle("fx-off", !enabled);
     pad.setAttribute("aria-disabled", String(!enabled));
-    pad.setAttribute("aria-label", enabled ? "달려! 빠르게 연타하세요" : "준비 중. 출발하면 누를 수 있어요");
-    label.textContent = enabled ? "달려!" : "준비";
+    pad.classList.toggle("fx-pull", look === LOOKS.pull);
+    pad.classList.toggle("fx-cheer", look === LOOKS.cheer);
+    pad.setAttribute("aria-label", enabled ? `${text} ${look.hint}` : "준비 중. 출발하면 누를 수 있어요");
+    label.textContent = enabled ? text : "준비";
   }
 
   function setSpeed(value) {
@@ -378,6 +397,13 @@ export function createTapButton(host, { onTap }) {
       }
       wake();
     },
+    /** '달려!' | '당겨!' | '응원!' 글자에 어울리는 모습으로 바뀐다. */
+    setLabel(value) {
+      if (text === value) return;
+      text = value;
+      look = LOOKS[lookOf(text)];
+      showState();
+    },
     setSpeed,
     destroy() {
       ac.abort();
@@ -396,7 +422,8 @@ const SPARK = 4; // 불똥 (4~5)
 const DUST = 6;
 const PAPER = 7; // 꽃가루 색종이 (7~12)
 const PAPER_COLORS = ["#c8352b", "#ffe600", "#549b3d", "#8f6bc0", "#ffffff", "#ff8a2b"];
-const WORDS = ["팍!", "탁!", "슝!", "쾅!", "팡!", "질주!", "폭주!"];
+const FIBER = PAPER + PAPER_COLORS.length; // 밧줄 올 2칸
+const CUTE = FIBER + 2; // 하트, 음표
 const FEVER_WORD = 6;
 
 // 파티클 한 개 = 숫자 14개. 미리 잡아 둔 배열만 쓰므로 게임 중에 메모리를 새로 만들지 않는다.
@@ -416,7 +443,7 @@ function starPath(g, cx, cy, spikes, outer, inner, twist = -Math.PI / 2) {
 
 function drawAtlas() {
   const canvas = document.createElement("canvas");
-  canvas.width = CELL * (PAPER + PAPER_COLORS.length);
+  canvas.width = CELL * (CUTE + 2);
   canvas.height = CELL;
   const g = canvas.getContext("2d");
   const mid = CELL / 2;
@@ -463,12 +490,13 @@ function drawAtlas() {
     g.fillStyle = "rgba(255,255,255,.28)";
     g.fillRect(x + 10, 18, 44, 9);
   });
+  drawExtras(g, CELL, FIBER);
   return canvas;
 }
 
 // 만화 효과음 글자: 뾰족한 말풍선 + 두꺼운 테두리 글씨
 function drawWord(text, strong) {
-  const w = text.length > 2 ? 300 : 236;
+  const w = [236, 236, 236, 300, 390][Math.min(4, text.length)];
   const h = 200;
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -502,10 +530,11 @@ export function createFx(canvas) {
   const g = canvas.getContext("2d");
   const atlas = drawAtlas();
   const wordArt = [];
-  const drawWords = () => WORDS.forEach((text, i) => (wordArt[i] = drawWord(text, i >= 3)));
+  // 처음 쓸 때 그려 두고, 글꼴이 도착하면 그 글꼴로 다시 그린다
+  const wordOf = (i) => (wordArt[i] ??= drawWord(allWords[i], i % (FEVER_WORD + 1) >= 3));
+  const drawWords = () => { wordArt.length = 0; for (let i = 0; i <= FEVER_WORD; i++) wordOf(i); };
   drawWords();
-  // 글꼴이 도착하면 그 글꼴로 다시 그린다
-  document.fonts?.load("92px Jua", WORDS.join("")).then(drawWords, () => {});
+  document.fonts?.load("92px Jua", allWords.join("")).then(drawWords, () => {});
 
   const CAP = 260; // 파티클 최대 개수
   const p = new Float32Array(CAP * F);
@@ -514,7 +543,7 @@ export function createFx(canvas) {
   let amount = 1;
   let dprCap = 1.5;
 
-  const rings = Array.from({ length: 4 }, () => ({ age: 1, x: 0, y: 0, power: 0, hot: false }));
+  const rings = Array.from({ length: 4 }, () => ({ age: 1, x: 0, y: 0, power: 0, color: "" }));
   const words = Array.from({ length: 2 }, () => ({ age: 1, x: 0, y: 0, tilt: 0, size: 0, art: 0 }));
   const lineSeed = new Float32Array(LINES * 3); // 각도, 진행도, 굵기
   for (let i = 0; i < LINES; i++) {
@@ -582,7 +611,7 @@ export function createFx(canvas) {
     word.art = art;
     word.size = size;
     word.tilt = side * rand(0.1, 0.24);
-    const half = size * 0.8;
+    const half = size * Math.max(0.8, wordOf(art).width / 400);
     word.x = Math.min(w - half, Math.max(half, x + side * rand(62, 112)));
     word.y = Math.min(h - half, Math.max(half, y - rand(120, 158)));
   }
@@ -605,7 +634,8 @@ export function createFx(canvas) {
     return fever && !was;
   }
 
-  function tapBurst(x, y, power) {
+  function tapBurst(x, y, power, kind = "run") {
+    const style = BURSTS[kind];
     const k = clamp01(power);
     const justFever = trackRate();
     const soft = calm();
@@ -617,9 +647,10 @@ export function createFx(canvas) {
     ring.x = x;
     ring.y = y;
     ring.power = force;
-    ring.hot = fever;
+    ring.color = style.ring[fever ? 1 : 0];
 
-    const shards = Math.round((soft ? 2 : 4 + k * 3 + (fever ? 3 : 0)) * amount);
+    const pieces = (soft ? 2 : 4 + k * 3 + (fever ? 3 : 0)) * amount;
+    const shards = Math.round(pieces * style.star);
     for (let i = 0; i < shards; i++) {
       const a = -Math.PI / 2 + rand(-1.45, 1.45); // 위쪽 부채꼴
       const v = rand(330, 640) * force;
@@ -628,8 +659,17 @@ export function createFx(canvas) {
       const color = STAR + Math.floor(Math.random() * (fever ? 4 : 3));
       spawn(color, x + c * 46, y + s * 26, c * v, s * v, 1500, 1.6, rand(15, 27) * force, -0.35, rand(0.36, 0.58), rand(-12, 12), 0);
     }
+    // 밧줄 올은 옆으로 튕겨 나가고, 하트와 음표는 둥실 떠오른다
+    for (let i = 0; i < Math.round(pieces * style.fiber); i++) {
+      const side = i % 2 ? 1 : -1;
+      spawn(FIBER + (i & 1), x + side * rand(20, 70), y + rand(-30, 10), side * rand(160, 430) * force, rand(-460, -180) * force, 1250, 1.8, rand(19, 31), -0.35, rand(0.4, 0.62), rand(-11, 11), 0);
+    }
+    for (let i = 0; i < Math.round(pieces * style.cute * 0.7); i++) {
+      spawn(CUTE + (i & 1), x + rand(-80, 80), y - rand(10, 50), rand(-120, 120), rand(-430, -260) * force, -60, 1.5, rand(17, 27), 0.15, rand(0.6, 0.95), rand(-1.5, 1.5), 0);
+      p[(count - 1) * F + ROT] = rand(-0.35, 0.35); // 거꾸로 뒤집히지 않게
+    }
     if (soft) return;
-    const sparks = Math.round((5 + k * 4 + (fever ? 4 : 0)) * amount);
+    const sparks = Math.round((5 + k * 4 + (fever ? 4 : 0)) * amount * style.spark);
     for (let i = 0; i < sparks; i++) {
       const a = Math.random() * 6.283;
       const v = rand(420, 820) * force;
@@ -637,17 +677,18 @@ export function createFx(canvas) {
       const s = Math.sin(a) * 0.72; // 버튼과 같은 납작한 원근
       spawn(SPARK + (fever ? 1 : 0), x + c * 78, y + s * 72, c * v, s * v, 260, 5.2, rand(24, 40) * force, -0.6, rand(0.16, 0.28), 0, 0);
     }
-    for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1;
+    for (let i = 0; i < style.dust; i++) {
+      const side = i % 2 ? 1 : -1;
       spawn(DUST, x + side * rand(105, 135), y + rand(20, 55), side * rand(90, 190), rand(-70, -20), -40, 3, rand(18, 26), 0.9, rand(0.26, 0.4), rand(-2, 2), 0);
     }
 
+    const first = wordStart(kind);
     if (justFever) {
-      say(FEVER_WORD, x, y, 128);
+      say(first + FEVER_WORD, x, y, 128);
       nextWord = combo + 7;
     } else if (combo >= nextWord) {
       const strong = fever || k > 0.6;
-      say(strong ? 3 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 3), x, y, strong ? 108 : 88);
+      say(first + (strong ? 3 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 3)), x, y, strong ? 108 : 88);
       nextWord = combo + Math.floor(fever ? rand(5, 8) : rand(6, 10));
     }
   }
@@ -718,7 +759,7 @@ export function createFx(canvas) {
       g.setTransform(dpr, 0, 0, dpr, ring.x * dpr, ring.y * dpr);
       g.globalAlpha = (1 - ring.age) * 0.85;
       g.lineWidth = 11 * (1 - ring.age) + 0.5;
-      g.strokeStyle = ring.hot ? "#ff8a2b" : "#fff3a0";
+      g.strokeStyle = ring.color;
       g.beginPath();
       g.ellipse(0, 0, r, r * 0.62, 0, 0, 6.2832);
       g.stroke();
@@ -732,7 +773,7 @@ export function createFx(canvas) {
       word.age = Math.min(1, word.age + dt / 0.52);
       const t = word.age;
       const pop = t < 0.14 ? 0.4 + (t / 0.14) * 0.85 : t < 0.28 ? 1.25 - ((t - 0.14) / 0.14) * 0.25 : 1;
-      const art = wordArt[word.art];
+      const art = wordOf(word.art);
       const s = ((word.size * pop) / art.height) * dpr;
       const c = Math.cos(word.tilt) * s;
       const n = Math.sin(word.tilt) * s;
@@ -834,7 +875,8 @@ export function createFx(canvas) {
 
 /* ───────────────────────── 3. 소리 ───────────────────────── */
 
-// 소리 파일 없이 계산으로 만든다. 한 번 만든 소리는 저장해 두고 재생만 하므로 연타해도 가볍다.
+// 달리기의 소리는 파일 없이 계산으로 만든다. 줄다리기와 관중 소리는 녹음(js/fx/samples.js)을 쓰고,
+// 아직 못 받았을 때만 아래의 계산한 소리를 낸다. 한 번 만든 소리는 저장해 두고 재생만 하므로 연타해도 가볍다.
 const noise = () => Math.random() * 2 - 1;
 const decay = (t, len) => (t < 0 ? 0 : Math.exp(-t / len));
 const tone = (t, hz) => Math.sin(TAU * hz * t);
@@ -917,6 +959,30 @@ const RECIPES = {
     };
   }],
 };
+// 녹음을 받기 전에 대신 내는 소리
+const roar = (len, cut) => () => {
+  let a = 0, b = 0;
+  return (t) => {
+    const n = noise();
+    a += (n - a) * cut;
+    b += (a - b) * 0.03;
+    return (a - b) * Math.sin(Math.PI * Math.min(1, t / len)) * 1.6;
+  };
+};
+const notes = (list, len) => () => (t) => list.reduce((v, hz, i) => v + brass(t - i * len, hz, i === list.length - 1 ? 0.6 : len * 0.8) * 0.5, 0);
+const STAND_INS = {
+  whistle: [0.6, () => (t) => (tone(t, 2350) + 0.45 * tone(t, 2790)) * (0.62 + 0.38 * Math.sin(TAU * 34 * t)) * Math.min(1, t / 0.015, (0.58 - t) / 0.06) * 0.6],
+  heave: [0.8, () => (t) => (brass(t, 165, 0.22) + brass(t, 208, 0.22)) * 0.5 + (brass(t - 0.31, 220, 0.3) + brass(t - 0.31, 277, 0.3)) * 0.7],
+  crowd: [2.6, roar(2.6, 0.25)],
+  slip: [0.7, roar(0.7, 0.5)],
+  thud: [1.1, () => (t) => [0, 0.13, 0.27, 0.4, 0.6].reduce((v, at, i) => v + thump(t - at, 230 - i * 14, 70, 0.03, 0.09) * 0.8, 0)],
+  win: [1.6, notes([523.3, 659.3, 784, 1046.5], 0.14)],
+  lose: [1.6, notes([392, 370, 349.2, 311.1], 0.24)],
+  reveal: [1.2, notes([392, 523.3, 784], 0.13)],
+  pull: [0.17, () => (t) => thump(t, 360, 130, 0.02, 0.045) * 0.9 + noise() * decay(t, 0.02) * 0.3],
+  cheer: [0.12, () => (t) => noise() * (decay(t, 0.012) + decay(t - 0.012, 0.03) * 0.8) * 0.7],
+};
+const TAPS = new Set(["tap", "pull", "cheer"]); // 연타로 겹쳐 나는 소리
 const LEVEL = { tap: 0.6, click: 0.45, count: 0.7, go: 0.8, finish: 0.7, drum: 0.7, fanfare: 0.75 };
 const MUTE_KEY = "haengjung-muted";
 const MAX_VOICES = 10;
@@ -937,10 +1003,13 @@ function createSound() {
   let master = null;
   let muted = readMuted();
   let taps = 0;
+  const samples = createSamples();
+  const lastAt = {}; // 같은 소리가 거의 동시에 두 번 불려도 한 번만 낸다
+  let crowd = null; // 관중석 소리 {source, gain, level}
 
   function render(name) {
     if (buffers[name]) return buffers[name];
-    const [len, make] = RECIPES[name];
+    const [len, make] = RECIPES[name] ?? STAND_INS[name];
     const rate = ctx.sampleRate;
     const buffer = ctx.createBuffer(1, Math.ceil(len * rate), rate);
     const data = buffer.getChannelData(0);
@@ -993,19 +1062,21 @@ function createSound() {
   }
 
   function play(name, { power = 0.5 } = {}) {
-    if (!ctx || muted || !RECIPES[name]) return;
+    if (!ctx || muted || !(RECIPES[name] || STAND_INS[name])) return;
     if (ctx.state !== "running") {
       wakeUp(); // 밀린 소리가 한꺼번에 터지지 않게 이번 소리는 건너뛴다
       return;
     }
-    const isTap = name === "tap";
+    const isTap = TAPS.has(name);
     if (voices.size >= MAX_VOICES || (isTap && taps >= MAX_TAPS)) return;
+    if (!isTap && ctx.currentTime - (lastAt[name] ?? -1) < 0.12) return;
+    lastAt[name] = ctx.currentTime;
     const k = clamp01(power);
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    source.buffer = render(name);
-    source.playbackRate.value = isTap ? 0.9 + k * 0.38 + rand(-0.045, 0.045) : 1;
-    gain.gain.value = LEVEL[name] * (isTap ? 0.72 + k * 0.38 : 1);
+    source.buffer = samples.get(name) ?? render(name);
+    source.playbackRate.value = isTap ? 0.9 + k * 0.38 + rand(-0.045, 0.045) : name === "heave" ? rand(0.96, 1.05) : 1;
+    gain.gain.value = (samples.level(name) ?? LEVEL[name]) * (isTap ? 0.72 + k * 0.38 : 1);
     source.connect(gain).connect(master);
     voices.add(source);
     if (isTap) taps++;
@@ -1015,6 +1086,31 @@ function createSound() {
       gain.disconnect();
     };
     source.start();
+  }
+
+  function ambience(value) {
+    const level = muted || !ctx || ctx.state !== "running" || !samples.get("ambience") ? 0 : Math.round(clamp01(value) * 20) / 20;
+    if (level === (crowd?.level ?? 0)) return;
+    const t = ctx.currentTime;
+    if (!crowd) {
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = samples.get("ambience");
+      source.loop = true;
+      source.loopStart = LOOP.start;
+      source.loopEnd = LOOP.start + LOOP.length;
+      gain.gain.value = 0;
+      source.connect(gain).connect(master);
+      source.start(t, rand(source.loopStart, source.loopEnd)); // 휴대폰마다 다른 곳에서 시작해야 여럿의 함성처럼 들린다
+      crowd = { source, gain, level: 0 };
+    }
+    const { source, gain } = crowd;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(level * samples.level("ambience"), t, 0.25);
+    crowd.level = level;
+    if (level > 0) return;
+    source.stop(t + 1.5);
+    source.onended = () => gain.disconnect();
+    crowd = null;
   }
 
   function setMuted(value) {
@@ -1040,6 +1136,12 @@ function createSound() {
     unlock,
     play,
     setMuted,
+    ambience,
+    /** 그 게임의 녹음 소리와 곡을 미리 받는다. 여러 번 불러도 된다. */
+    prepare(game) {
+      bgm.prepare(game);
+      return samples.prepare(game);
+    },
     /** 배경음악: 매 프레임 지금 나와야 할 곡과 지점(초)을 알려 준다. null이면 끈다. */
     music: (name, seconds) => bgm.set(name, seconds, muted),
     musicReady: bgm.ready,

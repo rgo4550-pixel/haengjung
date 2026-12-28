@@ -17,6 +17,7 @@ export class World {
     this.scene = scene;
     this.time = { value: 0 };
     this.textures = [];
+    this.dogs = new THREE.Group(); scene.add(this.dogs);
     this.thin = []; // 저사양 모드에서 절반만 그리는 것들(관중, 나무, 잔디, 풍선)
     this.quality = 1;
     scene.fog = new THREE.Fog(SKY.low, 90, 520);
@@ -111,11 +112,12 @@ export class World {
       c.fillStyle = "#7cc84a"; c.fillRect(0, 0, w, h); c.fillStyle = "#70bd42"; c.fillRect(0, 0, w, h / 2);
       speckle(c, w, h, 900, ["rgba(50,120,30,.22)", "rgba(215,245,130,.25)"], 1, 4);
     }, { repeat: true });
-    grass.repeat.set(1, 1);
+    grass.repeat.set(1, 1); this.grassTex = grass;
     const sand = this.tex(256, 256, (c, w, h) => {
       c.fillStyle = "#eccb94"; c.fillRect(0, 0, w, h);
       speckle(c, w, h, 700, ["rgba(170,115,60,.16)", "rgba(255,245,215,.4)"], 1, 5);
     }, { repeat: true });
+    this.sandTex = sand;
     const scaleUv = (m, sx, sz) => {
       const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
       for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / sx, p.getZ(i) / sz);
@@ -306,16 +308,18 @@ export class World {
     });
     groups.forEach((list, k) => this.scatter(kinds[k], this.paint, list, 2));
     if (!models) return;
+    this.models = models;
     const at = (x, z, yaw, s = 1) => ({ m: mat(x, 0, z, 0, yaw, 0, s) }), slot = (row, s) => 6 - row * 17 - (s > 0 ? 0 : 7);
     const inward = (s) => (-s * Math.PI) / 2; // 트랙을 바라보는 방향
-    const place = (name, list) => this.scatter(models[name], this.paint, list);
+    const place = (name, list, parent) => this.scatter(models[name], this.paint, list, 1, null, parent);
     place("hotdog", [at(17.6, slot(1, 1), inward(1)), at(-17.6, slot(4, -1), inward(-1)), at(17.6, slot(7, 1), inward(1))]);
     place("booth", [at(-16.8, slot(1, -1), inward(-1), 1.1), at(16.8, slot(4, 1), inward(1), 1.1)]);
     place("market", [at(-17, slot(7, -1), 0, 1.15)]);
     place("stand", [1, -1].flatMap((s) => [10, 11].map((row) => at(s * 18.5, slot(row, s) + (s > 0 ? 0 : 3.5), inward(s), 1.15))));
     place("car", [at(-31, -281, 0.5), { ...at(33, -279, -0.7), color: 0xffffff }]);
-    place("shiba", [at(-6.2, PODIUM.z + 4.6, 0.6, 1.15)]);
-    place("pug", [at(9.6, -9, -1.8, 1.1), at(6.3, PODIUM.z + 4.2, -0.5, 1.15)]);
+    place("pug", [at(9.6, -9, -1.8, 1.1)]);
+    place("shiba", [at(-6.2, PODIUM.z + 4.6, 0.6, 1.15)], this.dogs); // 시상대 옆 강아지들. 줄다리기장에서는 응원석에 앉는다
+    place("pug", [at(6.3, PODIUM.z + 4.2, -0.5, 1.15)], this.dogs);
   }
 
   addFestival() {
@@ -361,7 +365,7 @@ export class World {
 
     const gate = this.tex(1024, 192, (c, w, h) => {
       c.fillStyle = "#ffe600"; c.fillRect(0, 0, w, h); c.fillStyle = "#c8352b"; c.fillRect(0, 0, w, 14); c.fillRect(0, h - 14, w, 14);
-      c.fillStyle = "#3f2f4f"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `124px ${FONT}`; c.fillText("행정초 달리기 왕", w / 2, h / 2 + 6);
+      c.fillStyle = "#3f2f4f"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `124px ${FONT}`; c.fillText("행정초 오락실", w / 2, h / 2 + 6);
     });
     const banner = new THREE.PlaneGeometry(13, 2.4); banner.rotateY(Math.PI); banner.translate(0, 6.6, 36.8);
     this.mesh(banner, new THREE.MeshBasicMaterial({ map: gate }));
@@ -433,12 +437,12 @@ export class World {
       b.add(new THREE.SphereGeometry(0.085, 4, 3), { color: skin, m: mat(s * 0.5, 1.1, 0) });
       b.add(new THREE.SphereGeometry(0.048, 4, 2), { color: 0x2a1d26, m: mat(s * 0.12, 1.0, 0.31) });
     }
-    const geo = b.build();
+    const geo = this.fanGeometry = b.build();
     // 흰 부분(옷·소매)만 사람마다 다른 색
     const col = geo.attributes.color, cloth = new Float32Array(col.count);
     for (let i = 0; i < col.count; i++) cloth[i] = col.getX(i) > 0.99 && col.getY(i) > 0.99 ? 1 : 0;
     geo.setAttribute("aCloth", new THREE.BufferAttribute(cloth, 1));
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const material = this.fanMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
     material.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; attribute float aCloth; attribute vec3 aTint;")
@@ -449,15 +453,21 @@ export class World {
     };
     const r = seeded(77), spots = [];
     for (let z = 9; z > -196; z -= 1.9) for (const s of [1, -1]) if (r() < 0.62) spots.push([s * (11 + r() * 1.9), z + r() * 1.1, s]);
-    const cols = [0xff6b5e, 0x4aa8ff, 0xffd23f, 0x6fcf6a, 0xffffff, 0xff9ec4, 0xffa64a, 0x9a7be0], c = new THREE.Color();
+    const cols = [0xff6b5e, 0x4aa8ff, 0xffd23f, 0x6fcf6a, 0xffffff, 0xff9ec4, 0xffa64a, 0x9a7be0];
     const people = spots.map(([x, z, s]) => ({
       m: mat(x, 0, z, 0, (-s * Math.PI) / 2 + (r() - 0.5) * 0.9, 0, 0.95 + r() * 0.35),
       tint: r() < 0.45 ? (s > 0 ? 0x4aa8ff : 0xff6b5e) : cols[Math.floor(r() * cols.length)],
     }));
-    this.scatter(geo, material, people, 3, (g, part) => {
+    this.audience(people, 3);
+  }
+
+  /** 관중을 세운다. people: [{m: 행렬, tint: 옷 색}] */
+  audience(people, chunks, parent = this.scene) {
+    const c = new THREE.Color();
+    this.scatter(this.fanGeometry, this.fanMaterial, people, chunks, (g, part) => {
       const tint = new Float32Array(part.length * 3); part.forEach((p, i) => c.set(p.tint).toArray(tint, i * 3));
       g.setAttribute("aTint", new THREE.InstancedBufferAttribute(tint, 3));
-    });
+    }, parent);
   }
 
   addPodium() {

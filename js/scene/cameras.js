@@ -12,7 +12,7 @@ export class Director {
     this.pos = new THREE.Vector3(0, 6, 12); this.look = new THREE.Vector3();
     this.goalPos = new THREE.Vector3(); this.goalLook = new THREE.Vector3();
     this.t = 0; this.cut = true; this.mode = "title";
-    this.kick = 0; this.speed = 0; this.stage = 0; this.stageT = 0;
+    this.kick = 0; this.quake = 0; this.speed = 0; this.stage = 0; this.stageT = 0;
     this.intro = 0; this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.w = this.h = 1; this.top = this.bottom = this.wantTop = this.wantBottom = 0;
     this.focal = this.goalFocal = 540; // 초점거리(px). 클수록 망원
@@ -38,14 +38,18 @@ export class Director {
   setStage(stage) { if (stage !== this.stage) { this.stage = stage; this.stageT = 0; } }
   punch(p) { if (!this.calm) this.kick = min(1, this.kick + 0.35 + 0.5 * p); }
 
+  /** 땅이 쿵 울림 (0~1) */
+  thump(p) { if (!this.calm) this.quake = min(1, this.quake + p); }
+
   update(dt) {
-    this.t += dt; this.stageT += dt; this.kick *= exp(-9 * dt);
+    this.t += dt; this.stageT += dt; this.kick *= exp(-9 * dt); this.quake *= exp(-5 * dt);
     const soft = this.cut ? 1 : 1 - exp(-7 * dt);
     this.top += (this.wantTop - this.top) * soft; this.bottom += (this.wantBottom - this.bottom) * soft;
     let rate = 4;
     if (this.mode === "title") this.title();
     else if (this.mode === "lobby") this.lobby();
     else if (this.mode === "podium") rate = this.podium();
+    else if (this.tug && this.mode.startsWith("tug")) rate = this.tug.aim(this, dt); // tug-camera.js
     else {
       const me = this.ch.myIdx, mine = me >= 0 && this.ch.has(me), done = mine && this.ch.order[me] >= 0;
       if (done && (this.mode === "race" || (this.celebrate && this.t < 7.5))) {
@@ -57,7 +61,7 @@ export class Director {
     const k = this.cut ? 1 : 1 - exp(-rate * dt);
     this.pos.lerp(this.goalPos, k); this.look.lerp(this.goalLook, k); this.focal += (this.goalFocal - this.focal) * k; this.cut = false;
 
-    const c = this.camera, shake = this.kick * 0.05, band = this.band;
+    const c = this.camera, shake = this.kick * 0.05 + this.quake * 0.12, band = this.band;
     c.position.copy(this.pos);
     c.position.x += sin(this.t * 71) * shake; c.position.y += sin(this.t * 83 + 1) * shake;
     c.lookAt(this.look);

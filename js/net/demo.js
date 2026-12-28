@@ -3,14 +3,7 @@ import { MAX_PLAYERS, SNAPSHOT_HZ, PROGRESS_HZ, START_LEAD_MS } from "../config.
 import { createRunner, advance, tap } from "../physics.js";
 import { createAggregator } from "./aggregator.js";
 import { netError } from "./util.js";
-
-const NAMES = `김교감,급식실장,3반담임,체육쌤,분필요정,도서관지기,복도순찰대,칼퇴요정,커피수혈,방학언제와
-교무실난로,종례빨리,운동장여신,1학년부장,과학실유령,음악쌤,보건쌤,행정실장,당직전설,회식킹
-결재대기중,연필깎이,받아쓰기왕,구구단마왕,줄넘기장인,피구에이스,리코더신,색종이달인,풀뚜껑,칠판지우개
-알림장요정,월요병환자,금요일사랑,급식두그릇,우유당번,청소반장,짝꿍구함,운동화끈,오늘도무사히,무릎조심
-만보걷기,새벽출근러,연수중독,복사기수리공,코팅장인,가위손쌤,물통챙겨,호루라기,단소명인,미술쌤
-영어쌤,4반담임,6학년부장,돌봄쌤,늘봄요정,사서쌤,영양쌤,교장바라기,친목회총무,간식담당
-배구에이스,족구왕,텀블러분실,주차전쟁,스승의날,수학여행,현장학습,소풍가자,개교기념일`.split(/[,\n]/);
+import { NAMES } from "./demo-names.js";
 
 const FIRST_BOTS = 22; // 처음부터 와 있는 선수. 나머지는 한 명씩 들어온다
 const ARRIVE_MS = 260;
@@ -46,7 +39,7 @@ export function createDemoNet({ on, emit, forget }) {
   emit("state", state);
   for (let i = 0; i < FIRST_BOTS; i++) addBot();
   tellRoster();
-  setInterval(() => {
+  const arrivals = setInterval(() => {
     if (state.phase !== "lobby" || !queue.length) return;
     addBot();
     tellRoster();
@@ -89,7 +82,7 @@ export function createDemoNet({ on, emit, forget }) {
     setState({ phase: "ceremony", ceremonyAt: now() + CEREMONY_LEAD_MS });
   }
 
-  setInterval(() => {
+  const race = setInterval(() => {
     const t = now() - state.startAt;
     if (!agg || t < 0) return;
     for (const b of racers) runBot(b, t);
@@ -121,6 +114,7 @@ export function createDemoNet({ on, emit, forget }) {
       return { idx: me };
     },
     resume: async () => null,
+    async leave() { clearInterval(arrivals); clearInterval(race); clearTimeout(autoStart); agg = null; },
     sendProgress(r) {
       if (!agg || me === null || (r.finishMs == null && now() - lastMine < 1000 / PROGRESS_HZ)) return;
       lastMine = now();

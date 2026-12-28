@@ -1,126 +1,77 @@
-// 참가자 화면 전부(첫 화면 ~ 순위표). 그림은 scene.js, 버튼과 효과는 fx.js가 맡고 여기는 글자와 화면 전환만 맡는다.
+// 참가자 화면의 공통 부분과 달리기왕 화면. 그림은 scene.js, 버튼과 효과는 fx.js가 맡고 여기는 글자와 화면 전환만 맡는다.
+//   js/ui/kit.js     화면 파일들이 함께 쓰는 도구
+//   js/ui/select.js  게임 선택창
+//   js/ui/tug.js     줄다리기왕 화면 (ui.tug)
 //
-// 약속(docs/ARCHITECTURE.md)에 더해 추가로 쓸 수 있는 것
+// 약속(docs/ARCHITECTURE.md, docs/GAMES.md)에 더해 추가로 쓸 수 있는 것
 //   ui.onMute(cb)      소리 버튼을 누르면 cb(true=끄기 | false=켜기)
 //   ui.setMuted(b)     소리 버튼 모양 바꾸기
 //   ui.showCeremony(stage, entry, {me})  me는 내 idx 또는 "내가 맞다"는 true
 //   ui.showLobby(...)  여러 번 불러도 됨. 숫자만 바뀐다
 //   ui.hudHeight()     위쪽 순위판이 차지하는 높이(px). 순위판이 없는 화면은 0
-//   경기 화면이 뜨면 #stage[data-screen="race"]가 되고 #tapHost가 아래에서 올라온다.
-//   완주(showFinish)하거나 구경 중이면 #tapHost는 내려가고 panelHeight()는 0이 된다.
+//   경기 화면이 뜨면 #stage에 playing이 붙고, 버튼을 누를 수 있는 동안(tapping) #tapHost가 아래에서 올라온다.
+//   완주(showFinish)하거나 달리기를 구경 중이면 #tapHost는 내려가고 panelHeight()는 0이 된다.
 import { CREDIT, NAME_MAX, TRACK_M } from "./config.js";
+import { GAMES } from "./games.js";
+import { art, artReady, button, ceremonyNote, ceremonyTitle, draw, el, loaded, medal, outlined, play, preload, reduced, seconds, setOutlined, sign, toward, trimName, wait } from "./ui/kit.js";
+import { cardArt, createSelect } from "./ui/select.js";
+import { createResults } from "./ui/results.js";
+import { createTugUI } from "./ui/tug.js";
 
-const SVG = "http://www.w3.org/2000/svg";
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-
-// ---------- 작은 도구 ----------
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-// 고정된 아이콘·제목 전용. 닉네임 같은 입력값은 절대 여기에 넣지 않는다
-function draw(cls, viewBox, inner) {
-  const node = document.createElementNS(SVG, "svg");
-  node.setAttribute("viewBox", viewBox);
-  node.setAttribute("aria-hidden", "true");
-  if (cls) node.setAttribute("class", cls);
-  node.innerHTML = inner;
-  return node;
-}
-// assets/art 그림. 출처는 assets/art/CREDITS.md
-const artUrl = (name) => `assets/art/${name}.webp`;
-function art(name, cls) {
-  const node = el("img", cls);
-  node.src = artUrl(name);
-  node.alt = "";
-  node.draggable = false;
-  return node;
-}
-// 시작할 때 모두 미리 읽어 두어 화면이 바뀔 때 그림이 늦게 뜨지 않게 한다
-const loaded = {};
-function preload(names) {
-  for (const name of names) {
-    const image = new Image();
-    image.fetchPriority = "low"; // 3D와 서버 연결 파일이 먼저
-    image.src = artUrl(name);
-    loaded[name] = { image, ready: image.decode().catch(() => {}) };
-  }
-}
-const artReady = (...names) => Promise.race([Promise.all(names.map((name) => loaded[name].ready)), wait(2500)]);
-// 캐릭터 얼굴: faces.webp에 idx 순서대로 10개씩 놓여 있다
-function face(idx) {
-  const node = el("i", "face");
-  node.style.backgroundPosition = `${((idx % 10) / 9) * 100}% ${(Math.floor(idx / 10) / 9) * 100}%`;
-  return node;
-}
-// 두꺼운 테두리 글자(.ot)는 뒤쪽에 같은 글자를 한 번 더 그린다
-function setOutlined(node, text) {
-  node.textContent = text;
-  node.dataset.t = text;
-}
-function outlined(tag, cls, text) {
-  const node = el(tag, `ot ${cls}`);
-  setOutlined(node, text);
-  return node;
-}
-function play(node, frames, options) {
-  if (!reduced.matches && node.animate) node.animate(frames, options);
-}
-// 서버 규칙은 이모지를 2글자로 세므로 여기서도 똑같이 센다. 글자가 반으로 잘리지 않게 뒤에서부터 뺀다
-function trimName(text) {
-  const letters = [...text];
-  while (letters.join("").length > NAME_MAX) letters.pop();
-  return letters.join("");
-}
-const seconds = (ms) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)}초` : "기록 없음");
-
-const medal = (place) => art(`medal${place}`, "medal");
-
-// 제목 로고: 글자를 여러 겹 쌓아 두께를 만든다
-function logotype() {
-  const line = (text, x, y, size, fill, rim = true) => {
-    const base = `x="${x}" y="${y}" font-size="${size}" text-anchor="middle"`;
-    const depth = [12, 10, 8, 6, 4, 2].map((d) => `<text ${base} dy="${d}" class="lt-depth">${text}</text>`).join("");
-    return `${depth}<text ${base} class="lt-edge">${text}</text>${rim ? `<text ${base} class="lt-rim">${text}</text>` : ""}<text ${base} fill="${fill}">${text}</text>`;
-  };
-  const svg = draw("logotype", "0 0 360 190", `
-    <defs>
-      <linearGradient id="ltRun" x1="0" y1="0" x2="0" y2="1"><stop offset=".48" stop-color="#ffe600"/><stop offset=".5" stop-color="#ffc400"/></linearGradient>
-      <linearGradient id="ltKing" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#ee4a3a"/><stop offset=".52" stop-color="#c8352b"/></linearGradient>
-    </defs>
-    <g transform="rotate(-4 180 100)">
-      ${line("행정초", 126, 52, 48, "#fff", false)}
-      ${line("달리기", 124, 142, 88, "url(#ltRun)")}
-      ${line("왕", 296, 146, 108, "url(#ltKing)")}
-    </g>`);
+// 제목 로고: 한 덩어리 그림(assets/art/logo.svg). 다 받은 다음에 통째로 내려온다
+function titleLogo() {
   const heading = el("h1", "title-logo");
-  heading.setAttribute("aria-label", "행정초 달리기 왕");
-  heading.append(svg, art("crown", "logo-crown"));
+  const image = el("img");
+  image.src = "assets/art/logo.svg";
+  image.alt = "행정초 오락실";
+  image.draggable = false;
+  image.decode().catch(() => {}).then(() => heading.classList.add("ready"));
+  heading.append(image);
   return heading;
 }
 
 // 아이콘: Phosphor Icons (MIT, © Phosphor Icons) speaker-high, speaker-slash
 const ICON_SOUND = `<g class="on" fill="currentColor"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></g><g class="off" fill="currentColor"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z"/></g>`;
 
+// caret-left (bold)
+const ICON_BACK = '<path fill="currentColor" d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"/>';
+
 const RANK_FROM_MS = 1000; // 출발 직후에는 모두 같은 자리라 순위를 잠깐 감춘다
 
-const HOWTO = [
-  ["버튼을 마구 연타하세요", "두 손가락을 번갈아 눌러도 돼요.", () => art("howto_tap")],
-  ["빨리 누를수록 빨라져요", "멈추면 속도가 금방 떨어져요.", () => art("runner_run")],
-  ["화면 맨 위가 내 순위예요", "달리는 동안 계속 바뀌어요.", () => {
-    const sample = outlined("span", "howto-rank", "12위");
-    sample.setAttribute("aria-hidden", "true");
-    return sample;
-  }],
-  ["꼴찌까지 들어오면 시상식!", "3등, 2등, 1등 순서로 불러요.", () => art("howto_podium")],
-];
+const sampleRank = () => {
+  const sample = outlined("span", "howto-rank", "12위");
+  sample.setAttribute("aria-hidden", "true");
+  return sample;
+};
+// 게임 방법: [큰 글씨, 작은 글씨, 그림]
+const VOICE_CREDIT = "음성 elevenlabs.io"; // ElevenLabs 무료 요금제의 출처 표시. 지우지 않는다(index.html의 제목에도 있다)
+const HOWTO = {
+  run: {
+    title: "달리기 방법",
+    hurry: "곧 출발해요! 확인을 누르고 달리세요",
+    list: [
+      ["버튼을 마구 연타하세요", "두 손가락을 번갈아 눌러도 돼요.", () => art("howto_tap")],
+      ["빨리 누를수록 빨라져요", "멈추면 속도가 금방 떨어져요.", () => art("runner_run")],
+      ["화면 맨 위가 내 순위예요", "달리는 동안 계속 바뀌어요.", sampleRank],
+      ["꼴찌까지 들어오면 시상식!", "3등, 2등, 1등 순서로 불러요.", () => art("howto_podium")],
+    ],
+  },
+  tug: {
+    title: "줄다리기 방법",
+    hurry: "경기가 시작돼요! 확인을 눌러 주세요",
+    list: [
+      ["20초 동안 마구 연타하세요", "두 손가락을 번갈아 눌러도 돼요.", () => art("howto_pull")],
+      ["많이 누른 팀이 끌어와요", "크게 앞서면 20초 전에도 이겨요.", () => art("howto_tug")],
+      ["한 사람 평균으로 겨뤄요", "인원이 달라도 공평해요.", () => art("howto_team")],
+    ],
+  },
+};
+// 방법을 읽는 동안 바뀌어도 안내를 닫지 않는 화면
+const UNDER_POPUP = new Set(["lobby", "race", "tug-teams", "tug-bracket", "tug-match"]);
 
 // ---------- 본체 ----------
 export function createUI(root) {
-  preload(["travel_bg", "travel_run", "howto_tap", "runner_run", "runner_tap", "runner_cheer", "howto_podium", "faces", "crown", "medal1", "medal2", "medal3"]);
+  preload(["travel_bg", "travel_run", "howto_tap", "runner_run", "runner_tap", "runner_cheer", "howto_podium", "faces", "crew", "podium", "star", "crown", "medal1", "medal2", "medal3", ...GAMES.flatMap((game) => cardArt(game.id)), "howto_pull", "howto_tug", "howto_team", "teams", "tug_rope", "tug_knot", "trophy", "horn"]);
   const stage = root.closest("#stage") || root.parentElement;
   const tapHost = document.getElementById("tapHost");
   const screenLayer = el("div", "layer screens");
@@ -135,7 +86,10 @@ export function createUI(root) {
   const muteButton = el("button", "mute");
   muteButton.type = "button";
   muteButton.append(draw("", "0 0 256 256", ICON_SOUND));
-  root.replaceChildren(screenLayer, popupLayer, countLayer, muteButton, offline, toastBox);
+  const backButton = button("back-button", "게임 고르기", () => backListener?.());
+  backButton.prepend(draw("", "0 0 256 256", ICON_BACK));
+  backButton.hidden = true;
+  root.replaceChildren(screenLayer, popupLayer, countLayer, muteButton, backButton, offline, toastBox);
   document.getElementById("boot")?.remove();
   guardGestures(stage);
 
@@ -144,6 +98,8 @@ export function createUI(root) {
   let race = null; // 경기 화면의 글자들과 마지막 값
   let muted = false;
   let muteListener = null;
+  let backListener = null;
+  let closeCall = null; // 떠 있는 '모두 부르기' 안내를 닫는 함수
   let countTimer = 0;
   let toastTimer = 0;
 
@@ -152,19 +108,28 @@ export function createUI(root) {
     cleanup = null;
     screen = name;
     stage.dataset.screen = name;
-    if (name !== "race") {
-      race = null;
-      stage.classList.remove("tapping");
-    }
-    if (name !== "race" && name !== "lobby") {
+    stage.classList.toggle("playing", name === "race" || name === "tug-match");
+    stage.classList.remove("tapping");
+    if (name !== "race") race = null;
+    if (name !== "lobby") closeCall?.();
+    if (!stage.classList.contains("playing") && name !== "lobby") {
       clearTimeout(countTimer);
       countLayer.replaceChildren();
+    }
+    if (!UNDER_POPUP.has(name)) {
       popupLayer.replaceChildren();
       stage.classList.remove("has-popup");
     }
+    refreshBack();
     node.classList.add("screen", `s-${name}`);
     screenLayer.replaceChildren(node);
   }
+  const refreshBack = () => {
+    backButton.hidden = !backListener || screen !== "lobby";
+    stage.classList.toggle("has-back", !backButton.hidden);
+  };
+  // 다른 파일에 있는 화면들에게 빌려주는 것
+  const shell = { stage, open, isOpen: (name) => screen === name, onLeave: (fn) => { cleanup = fn; }, lobby: showLobbyWith, closeHowto: () => closeHowto?.() };
 
   function setMuted(value) {
     muted = Boolean(value);
@@ -190,7 +155,9 @@ export function createUI(root) {
     emblem.draggable = false;
     float.append(emblem);
     start.append(float, el("span", "emblem-shadow"), outlined("span", "press", "press to start"));
-    node.append(logotype(), start, el("p", "credit", CREDIT));
+    const credit = el("div", "credit");
+    credit.append(el("p", "", CREDIT), el("small", "", VOICE_CREDIT));
+    node.append(titleLogo(), start, credit);
     open("title", node);
     return new Promise((done) => {
       start.addEventListener("click", async () => {
@@ -307,16 +274,30 @@ export function createUI(root) {
   }
 
   // ---------- 4. 게임 방법 ----------
-  function showHowto() {
+  function popup(name, box) {
     const back = el("div", "popup-back");
-    const box = el("div", "popup");
+    box.classList.add("popup", name);
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-labelledby", "howtoTitle");
-    const title = el("h2", "popup-title", "달리기 방법");
-    title.id = "howtoTitle";
+    const title = box.querySelector(".popup-title");
+    title.id = `${name}Title`;
+    box.setAttribute("aria-labelledby", title.id);
+    back.append(box);
+    popupLayer.append(back);
+    stage.classList.add("has-popup");
+    return async function close() {
+      back.classList.add("closing");
+      await wait(reduced.matches ? 0 : 170);
+      back.remove();
+      if (!popupLayer.childElementCount) stage.classList.remove("has-popup");
+    };
+  }
+  let closeHowto = null; // 열려 있는 방법 창을 닫는다. 경기가 시작되면 읽는 중이어도 닫힌다
+  function showHowto(gameId = "run") {
+    const guide = HOWTO[gameId] ?? HOWTO.run;
+    const box = el("div");
     const list = el("ul", "howto");
-    for (const [head, body, picture] of HOWTO) {
+    for (const [head, body, picture] of guide.list) {
       const item = el("li");
       const words = el("div");
       words.append(el("strong", "", head), el("span", "", body));
@@ -325,43 +306,63 @@ export function createUI(root) {
       item.append(tile, words);
       list.append(item);
     }
-    const hurry = el("p", "hurry", "곧 출발해요! 확인을 누르고 달리세요");
-    const ok = el("button", "btn", "확인");
-    ok.type = "button";
-    box.append(title, list, hurry, ok);
-    back.append(box);
-    popupLayer.replaceChildren(back);
-    stage.classList.add("has-popup");
+    const ok = button("btn", "확인");
+    box.append(sign("h2", guide.title, { size: "small", cls: "popup-title" }), list, el("p", "hurry", guide.hurry), ok);
+    closeHowto?.(); // 앞 게임의 방법이 남아 있으면 바꾼다
+    const close = popup("howtoBox", box);
     ok.focus({ preventScroll: true });
     return new Promise((done) => {
-      ok.addEventListener("click", async () => {
+      closeHowto = async () => {
+        closeHowto = null;
         ok.disabled = true;
-        back.classList.add("closing");
-        await wait(reduced.matches ? 0 : 170);
-        back.remove();
-        if (!popupLayer.childElementCount) stage.classList.remove("has-popup");
+        await close();
         done();
-      });
+      };
+      ok.addEventListener("click", () => closeHowto?.());
+    });
+  }
+
+  // 관리자가 다른 게임으로 부를 때. 이동하면 true
+  function showCall({ title }) {
+    closeCall?.();
+    const box = el("div");
+    const buttons = el("div", "call-buttons");
+    const yes = button("btn", "이동하기");
+    const no = button("btn quiet", "나중에");
+    buttons.append(no, yes);
+    box.append(art("horn", "call-art"), el("h2", "popup-title", `관리자가 ${toward(title)} 불러요`), el("p", "", "지금 이동하면 바로 그 게임 대기실로 가요."), buttons);
+    const close = popup("callBox", box);
+    return new Promise((done) => {
+      const answer = async (go) => {
+        if (!closeCall) return;
+        closeCall = null;
+        yes.disabled = no.disabled = true;
+        await close();
+        done(go);
+      };
+      closeCall = () => answer(false);
+      yes.addEventListener("click", () => answer(true));
+      no.addEventListener("click", () => answer(false));
     });
   }
 
   // ---------- 5. 대기실, 카운트다운 ----------
   let lobby = null;
-  function showLobby({ count = 0, me } = {}) {
-    if (screen !== "lobby") {
+  const showLobby = (data) => showLobbyWith({ label: "지금 모인 선수", hint: "관리자가 시작하면 출발해요" }, data);
+  function showLobbyWith({ label, hint }, { count = 0, me } = {}) {
+    if (screen !== "lobby" || lobby.label !== label) {
       const node = el("section");
       const crowd = el("div", "crowd");
       const number = outlined("strong", "crowd-count", "0");
-      crowd.append(outlined("span", "crowd-label", "지금 모인 선수"), number, outlined("span", "crowd-unit", "명"));
+      crowd.append(outlined("span", "crowd-label", label), number, outlined("span", "crowd-unit", "명"));
       const card = el("div", "lobby-card");
       const mine = el("p", "lobby-me");
       const name = el("b");
       mine.append("내 이름 ", name);
-      const hint = el("p", "lobby-wait", "관리자가 시작하면 출발해요");
-      card.append(mine, hint);
+      card.append(mine, el("p", "lobby-wait", hint));
       node.append(crowd, card);
       open("lobby", node);
-      lobby = { number, name, mine, count: 0 };
+      lobby = { label, number, name, mine, count: 0 };
     }
     if (lobby.count !== count) {
       setOutlined(lobby.number, String(count));
@@ -377,6 +378,7 @@ export function createUI(root) {
   function showCountdown(n) {
     if (n === lastCount && countLayer.childElementCount) return;
     lastCount = n;
+    closeHowto?.();
     clearTimeout(countTimer);
     const number = outlined("strong", n ? `count c${n}` : "count go", n ? String(n) : "출발!");
     countLayer.replaceChildren(number);
@@ -386,6 +388,7 @@ export function createUI(root) {
   // ---------- 6. 경기 ----------
   function showRace({ watching = false } = {}) {
     if (race && race.watching === watching && !race.done) return;
+    closeHowto?.();
     const node = el("section");
     const top = el("div", "hud");
     const rankBox = el("div", "rank");
@@ -525,7 +528,7 @@ export function createUI(root) {
     stamp.setAttribute("role", "status");
     const place = el("strong");
     let picture = el("i");
-    stamp.append(picture, el("span", "stamp-top", "완주!"), place, el("span", "stamp-time", seconds(ms)));
+    stamp.append(picture, sign("span", "완주!", { tone: "gold", size: "mid" }), place, el("span", "stamp-time", seconds(ms)));
     stamp.fill = (now) => {
       place.textContent = `${now}위`;
       const next = art(now <= 3 ? `medal${now}` : "runner_cheer", `stamp-art${now <= 3 ? "" : " runner"}`);
@@ -544,18 +547,18 @@ export function createUI(root) {
     let node = screenLayer.firstElementChild;
     if (screen !== "ceremony") {
       node = el("section");
-      node.append(outlined("h2", "cere-title", "시상식"), el("div", "cere-slot"));
+      node.append(ceremonyTitle(), el("div", "cere-slot"));
       node.lastChild.setAttribute("aria-live", "polite");
       open("ceremony", node);
     }
     const slot = node.querySelector(".cere-slot");
     if (!stageNo) {
-      slot.replaceChildren(el("p", "cere-note", "3등부터 차례로 발표할게요"));
+      slot.replaceChildren(ceremonyNote("3등부터 차례로 발표할게요"));
       return;
     }
     const place = 4 - stageNo;
     if (!entry) {
-      slot.replaceChildren(el("p", "cere-note", `이번 판은 ${place}등이 없어요`));
+      slot.replaceChildren(ceremonyNote(`이번 판은 ${place}등이 없어요`));
       return;
     }
     const isMe = me === true || (Number.isInteger(me) && me === entry.idx);
@@ -567,61 +570,6 @@ export function createUI(root) {
     card.append(medal(place), words);
     if (isMe) card.append(el("p", "winner-me", place === 1 ? "축하해요! 오늘의 달리기 왕은 바로 나" : "축하해요! 시상대에 올랐어요"));
     slot.replaceChildren(card);
-  }
-
-  // ---------- 9. 최종 순위 ----------
-  function showResults(ranking, myIdx) {
-    const node = el("section");
-    const head = el("header", "res-head");
-    head.append(outlined("h2", "res-title", "최종 순위"), el("p", "res-sub", ranking.every((entry) => Number.isFinite(entry.finishMs)) ? `${ranking.length}명 모두 완주했어요` : `${ranking.length}명이 달렸어요`));
-    const list = el("ol", "res-list");
-    list.dataset.scroll = "";
-    list.tabIndex = 0;
-    list.setAttribute("aria-label", "전체 순위");
-    const makeRow = (entry, i, tag) => {
-      const row = el(tag, `res-row${i < 3 ? ` top top${i + 1}` : ""}`);
-      const place = el("span", "res-place");
-      if (i < 3) {
-        place.append(medal(i + 1));
-        place.setAttribute("aria-label", `${i + 1}등`);
-      } else place.textContent = String(i + 1);
-      row.append(place, face(entry.idx), el("span", "res-name", entry.name), el("span", "res-time", seconds(entry.finishMs)));
-      return row;
-    };
-    let mine = null;
-    let mineAt = -1;
-    ranking.forEach((entry, i) => {
-      const row = makeRow(entry, i, "li");
-      if (entry.idx === myIdx) {
-        row.classList.add("mine");
-        mine = row;
-        mineAt = i;
-      }
-      list.append(row);
-    });
-    const foot = el("footer", "res-foot");
-    foot.append(el("p", "", "다음 판을 기다리는 중"));
-    node.append(head, list, foot);
-    open("results", node);
-    if (!mine) return;
-
-    // 내 줄이 화면 밖이면 아래에 붙여 두고, 누르면 내 자리로 간다
-    const goToMine = () => list.scrollTo({ top: mine.offsetTop - (list.clientHeight - mine.offsetHeight) / 2, behavior: reduced.matches ? "auto" : "smooth" });
-    const pinned = makeRow(ranking[mineAt], mineAt, "button");
-    pinned.type = "button";
-    pinned.classList.add("mine", "pinned");
-    pinned.addEventListener("click", goToMine);
-    pinned.hidden = true;
-    foot.prepend(pinned);
-    const eye = new IntersectionObserver(([hit]) => { pinned.hidden = hit.isIntersecting; }, { root: list, threshold: 0.6 });
-    eye.observe(mine);
-    const timer = setTimeout(goToMine, 1300);
-    list.addEventListener("pointerdown", () => clearTimeout(timer), { once: true });
-    list.addEventListener("wheel", () => clearTimeout(timer), { once: true, passive: true });
-    cleanup = () => {
-      clearTimeout(timer);
-      eye.disconnect();
-    };
   }
 
   // ---------- 공통 안내 ----------
@@ -646,15 +594,22 @@ export function createUI(root) {
     open("fatal", node);
   }
 
+  const results = createResults(shell);
   return {
-    showTitle, askNickname, showTravel, showHowto, showLobby, showCountdown, showRace, updateRace,
-    showFinish, showCeremony, showResults, setConnection, toast, showFatal, setMuted,
+    showTitle, askNickname, showTravel, ...createSelect(shell), showHowto, showCall, showLobby, showCountdown, showRace, updateRace,
+    showFinish, showCeremony, showResults: results.showRunResults, setConnection, toast, showFatal, setMuted,
+    tug: { ...createTugUI(shell), showResults: results.showTugResults },
     onMute: (cb) => { muteListener = cb; },
+    onBack: (cb) => { backListener = cb; refreshBack(); },
     hudHeight: () => {
       const hud = screenLayer.querySelector(".hud");
       return hud ? Math.round(hud.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) : 0;
     },
-    panelHeight: () => (stage.classList.contains("tapping") ? tapHost?.offsetHeight || 0 : 0),
+    panelHeight: () => {
+      if (stage.classList.contains("tapping")) return tapHost.offsetHeight;
+      const cover = screenLayer.querySelector("[data-cover]"); // 아래를 가리는 결과판
+      return cover ? Math.round(stage.getBoundingClientRect().bottom - cover.getBoundingClientRect().top) : 0;
+    },
   };
 }
 
