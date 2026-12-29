@@ -1,6 +1,6 @@
 // 게임 선택창. js/games.js의 목록대로 카드를 만들므로 게임이 늘어도 이 파일은 고치지 않는다.
 // 새 게임의 카드 그림은 assets/art/card_<id>_bg.webp(배경)와 card_<id>.webp(앞에 튀어나오는 캐릭터) 두 장이다.
-import { art, button, draw, el, sign, play, put, wait, reduced } from "./kit.js";
+import { art, button, draw, el, gameTitle, sign, play, put, wait, reduced } from "./kit.js";
 
 export const cardArt = (id) => [`card_${id}_bg`, `card_${id}`];
 
@@ -12,7 +12,7 @@ export function createSelect({ open, isOpen }) {
 
   function showGameSelect({ games, counts = {}, call = null }) {
     const node = el("section");
-    const list = el("div", `game-list${games.length > 3 ? " many" : ""}`);
+    const list = el("div", `game-list${games.length > 3 ? " many" : games.length === 3 ? " three" : ""}`);
     list.dataset.scroll = "";
     cards = new Map();
     const picked = new Promise((done) => {
@@ -36,7 +36,7 @@ export function createSelect({ open, isOpen }) {
         const countText = el("span");
         people.append(draw("", "0 0 256 256", ICON_PEOPLE), countText);
         const words = el("span", "game-words");
-        words.append(el("strong", "", game.title), el("span", "", game.line));
+        words.append(gameTitle("strong", game.title), el("span", "", game.line));
         const plate = el("span", "game-plate");
         plate.append(el("b", "game-letter", game.letter), words);
         const calling = el("span", "game-call");

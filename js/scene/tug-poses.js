@@ -7,7 +7,7 @@ const TAU = Math.PI * 2;
 const DEFAULTS = { abdL: 0.16, abdR: 0.16, elbL: -0.25, elbR: -0.25 };
 
 /** 이름 붙인 값 → 자세. foot: [앞뒤, 높이, 발끝 각도], L·R 대신 arm·abd·elb로 양쪽을 한 번에 */
-function key(v) {
+export function key(v) {
   const p = new Float32Array(POSE_N);
   for (const [k, x] of Object.entries({ ...DEFAULTS, ...v })) {
     if (k === "foot" || k === "footL" || k === "footR") {

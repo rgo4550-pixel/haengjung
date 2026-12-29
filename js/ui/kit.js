@@ -119,8 +119,13 @@ export function teamFace(team, cls = "") {
   node.style.backgroundPosition = `${((at % 4) / 3) * 100}% ${(Math.floor(at / 4) / 3) * 100}%`;
   return node;
 }
-/** '달리기왕' → '달리기왕으로', '피구' → '피구로' */
-export function toward(word) {
-  const last = (word.charCodeAt(word.length - 1) - 0xac00) % 28; // 받침 번호. 받침이 없거나 ㄹ이면 '로'
-  return `${word}${last > 0 && last !== 8 ? "으로" : "로"}`;
+/** 게임 이름. 긴 이름은 가운데와 가까운 띄어쓰기에서 두 줄로 나눈다: '무궁화 꽃이 / 피었습니다' */
+export function gameTitle(tag, title, cls = "") {
+  const node = el(tag, cls);
+  const gaps = title.length > 8 ? [...title.matchAll(/ /g)].map((m) => m.index) : [];
+  if (!gaps.length) { node.textContent = title; return node; }
+  const cut = gaps.reduce((best, at) => (Math.abs(at - title.length / 2) < Math.abs(best - title.length / 2) ? at : best));
+  node.classList.add("two-line");
+  node.append(el("span", "", title.slice(0, cut)), " ", el("span", "", title.slice(cut + 1)));
+  return node;
 }

@@ -65,6 +65,6 @@ export function createDemoHub() {
   const { on, emit } = createEmitter();
   emit("connection", true);
   emit("call", null);
-  emit("counts", { run: 22, tug: 12 });
+  emit("counts", { run: 22, tug: 12, flower: 22 });
   return { on, serverNow: Date.now, adminCall: async (id) => emit("call", id), adminCounts: (counts) => emit("counts", counts) };
 }

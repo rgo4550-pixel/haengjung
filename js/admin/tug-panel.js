@@ -1,9 +1,9 @@
-// 관리자 화면의 줄다리기왕 칸: 모으기 → 팀 나누기 → 대진표 → 경기 → 시상식. 맨 위 큰 단추가 언제나 '다음에 할 일'이다.
+// 관리자 화면의 줄다리기왕 칸: 모으기 → 팀 나누기 → 대진표 → 경기 → 시상식. 큰 단추가 언제나 '다음에 할 일'이다.
 import { TUG_MS, defaultTeamCount, nextMatch, standings, teamCountRange } from "../games/tug-rules.js";
 import { matchCards } from "../ui/results.js";
 import { bracketBoard, matchName } from "../ui/bracket.js";
-import { button, el, put, teamFace } from "../ui/kit.js";
-import { createMainButton, createPeople, joinCard, lobbyRows } from "./kit.js";
+import { button, el, medal, put, teamFace } from "../ui/kit.js";
+import { createGathering, createPeople, createStage, joinCard, lobbyRows } from "./kit.js";
 import { createTeamEditor } from "./team-editor.js";
 
 const STEPS = ["모으기", "팀 나누기", "대진표", "경기", "시상식"];
@@ -22,19 +22,11 @@ export const tugStatus = ({ state, elapsed }) => {
 };
 
 export function createTugPanel({ net, dialog }) {
-  const node = el("div", "adm-panel tug-panel");
-  const main = el("section", "adm-box adm-main");
-  const steps = el("ol", "steps");
-  const stepItems = STEPS.map((text) => el("li", "", text));
-  steps.append(...stepItems);
-  const phase = el("h2", "adm-phase");
-  phase.setAttribute("aria-live", "polite");
-  const big = el("p", "adm-big");
-  const bigValue = el("span"), bigUnit = el("small", "", "명");
-  big.append(bigValue, bigUnit);
+  const stage = createStage({ steps: STEPS, dialog });
+  stage.node.classList.add("tug-panel");
+  const gathering = createGathering({ stage, dialog });
   const versus = el("div", "adm-versus");
-  const note = el("p", "adm-note");
-  const go = createMainButton(dialog.run);
+  const places = el("ol", "adm-places"); // 끝나면 1·2·3등 팀
 
   // 팀 수 고르기
   const counter = el("div", "counter");
@@ -65,15 +57,16 @@ export function createTugPanel({ net, dialog }) {
     more.disabled = n >= max;
   }
 
-  const again = el("div", "adm-more");
   const shuffle = button("btn quiet", "다시 섞기", () => dialog.ask("팀을 다시 섞을까요?", "지금 팀과 손으로 옮긴 내용이 사라지고, 새 팀이 모두에게 바로 보여요.", "다시 섞기", () => net.adminMakeTeams(teamCount())));
   const redraw = button("btn quiet", "대진표 다시 뽑기", () => dialog.run(() => net.adminOpenBracket()));
-  const finish = button("btn quiet", "지금 끝내기", () => dialog.ask("지금 경기를 끝낼까요?", "지금 앞서 있는 팀이 이겨요.", "끝내기", () => net.adminFinishNow()));
+  const finish = button("btn quiet danger", "지금 끝내기", () => dialog.ask("지금 경기를 끝낼까요?", "지금 앞서 있는 팀이 이겨요.", "끝내기", () => net.adminFinishNow()));
   const quit = button("text-btn danger", "대회 그만두고 처음으로", () => dialog.ask("대회를 그만둘까요?", "팀과 대진표, 지금까지의 결과가 모두 사라져요.", "그만두기", () => net.adminLobby()));
-  again.append(shuffle, redraw, finish);
-  main.append(steps, phase, big, versus, note, counter, go.node, again, quit);
+  counter.append(shuffle); // 팀 수를 바꾸면 바로 옆에서 다시 섞는다
+  stage.body.append(versus, places, counter);
+  stage.addMore(redraw, finish);
+  stage.addApart(quit);
 
-  const join = joinCard();
+  const join = joinCard(dialog.showJoin);
   const list = createPeople({ dialog, kick: (idx) => net.adminKick(idx), clearAll: () => net.adminClearAll() });
 
   const teamBox = el("details", "adm-box adm-teams");
@@ -82,10 +75,9 @@ export function createTugPanel({ net, dialog }) {
   teamBox.append(teamTitle, editor.node);
 
   const bracketBox = el("section", "adm-box adm-bracket");
-  const bracketTitle = el("h3", "", "대진표");
-  bracketBox.append(bracketTitle);
+  bracketBox.append(el("h3", "", "대진표"));
+  stage.side.append(bracketBox, teamBox, join, list.node);
   let board = null, boardKey = "", scores = null;
-  node.append(main, bracketBox, teamBox, join, list.node);
 
   function drawBoard({ teams, bracket, phase: now }) {
     bracketBox.hidden = !bracket.length;
@@ -134,11 +126,27 @@ export function createTugPanel({ net, dialog }) {
   }
   const average = (sum, side) => (sum / Math.max(1, side.members.length)).toFixed(1);
 
+  /** 1·2·3등 팀. 공동 3등이면 네 줄 */
+  let placesKey = "";
+  function drawPlaces(teams, bracket) {
+    const top = bracket ? standings(bracket).filter((row) => row.place <= 3) : [];
+    places.hidden = !top.length;
+    const key = JSON.stringify(top);
+    if (key === placesKey) return;
+    placesKey = key;
+    places.replaceChildren(...top.map(({ id, place }) => {
+      const team = teamById(teams, id), item = el("li", `p${place}`);
+      item.append(medal(place), teamFace(team), el("strong", "", `${team?.name ?? "?"} 팀`));
+      return item;
+    }));
+  }
+
   let lastPhase = "";
-  function update({ state, players, online, snapshot, elapsed, connected }) {
+  function update(room) {
+    const { state, players, online, snapshot, elapsed, connected } = room;
     const { phase: now, teams, bracket, match, result } = state;
     const next = bracket.length ? nextMatch(bracket) : null;
-    const lobby = now === "lobby";
+    const lobby = now === "lobby", step = STEP_OF[now];
     if (now !== lastPhase) {
       if (lobby) wanted = null;
       if (now !== "result" || lastPhase !== "match") editor.reset();
@@ -146,80 +154,69 @@ export function createTugPanel({ net, dialog }) {
       lastPhase = now;
     }
     people = online.size;
-    stepItems.forEach((item, i) => {
-      item.classList.toggle("on", i === STEP_OF[now]);
-      item.classList.toggle("done", i < STEP_OF[now]);
-      if (i === STEP_OF[now]) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
-    });
     join.hidden = !lobby;
-    big.hidden = !lobby && now !== "match";
     counter.hidden = !lobby && now !== "teams";
     if (!counter.hidden) drawCounter();
     shuffle.hidden = now !== "teams";
     // 한 경기라도 치른 뒤에는 대진표를 다시 뽑을 수 없다(기록이 지워지므로)
     redraw.hidden = now !== "bracket" || bracket.some((round) => round.some((m) => m.winner !== null && m.how !== "bye"));
     finish.hidden = now !== "match";
-    again.hidden = shuffle.hidden && redraw.hidden && finish.hidden;
     quit.hidden = lobby || now === "match" || now === "ceremony";
-    go.node.hidden = now === "match";
     shuffle.disabled = redraw.disabled = finish.disabled = !connected;
+    if (!lobby) gathering.hide();
+    drawPlaces(teams, now === "ceremony" ? bracket : null);
 
     if (lobby) {
-      put(phase, "모인 사람");
-      put(bigValue, String(people));
-      put(bigUnit, "명");
-      put(note, people < 2 ? "두 명 이상 들어오면 팀을 나눌 수 있어요." : "다 모이면 팀 수를 정하고 나누세요. 나눈 뒤에도 고칠 수 있어요.");
-      go.set({ key: "lobby", text: "팀 나누기", hint: "팀 발표가 모두에게 바로 보여요", action: () => net.adminMakeTeams(teamCount()), enabled: people >= 2 && connected });
+      const say = gathering.update({ ...room, least: 2, start: { text: "팀 나누기", hint: "나눈 뒤에도 고칠 수 있어요", action: () => net.adminMakeTeams(teamCount()) } });
+      stage.stats([["모인 사람", people, "명"]]);
       drawVersus(teams, null);
+      stage.show({ step, text: room.gather.called ? "모이는 중이에요" : room.gather.title, say });
     } else if (now === "teams") {
       const used = teams.filter((team) => team.members.length).length;
-      put(phase, "팀을 확인하세요");
-      put(note, "팀 칸에서 사람을 옮길 수 있어요. 팀 수를 바꾸려면 숫자를 고르고 '다시 섞기'를 누르세요.");
-      go.set({ key: "teams", text: "대진표 뽑기", hint: `${used}팀이 토너먼트로 겨뤄요`, action: () => net.adminOpenBracket(), enabled: used >= 2 && connected });
+      stage.go.set({ key: "teams", text: "대진표 뽑기", hint: `${used}팀이 토너먼트로 겨뤄요`, action: () => net.adminOpenBracket(), enabled: used >= 2 && connected });
+      stage.stats([]);
       drawVersus(teams, null);
+      stage.show({ step, text: "팀을 확인하세요", say: "지금 모두의 휴대폰에 팀이 보여요." });
     } else if (now === "bracket" || now === "result") {
+      if (next) stage.go.set({ key: `go${next.round}-${next.index}`, text: now === "bracket" ? "경기 시작" : "다음 경기 시작", hint: `${matchName(bracket, next)}: ${pairText(teams, next)}`, action: () => net.adminStartMatch(), enabled: connected });
+      else stage.go.set({ key: "end", text: "시상식 열기", hint: "3등부터 차례로 발표해요", action: () => net.adminCeremony(), enabled: connected });
       if (now === "result") {
-        put(phase, `${teamById(teams, match[result.winner].team)?.name} 팀 승리`);
-        put(note, `한 사람 평균: 청팀 ${average(result.sumA, match.a)}번, 홍팀 ${average(result.sumB, match.b)}번. 휴대폰에서 결과를 다 보면 다음으로 넘기세요.`);
+        stage.stats([["청팀 평균", average(result.sumA, match.a), "번"], ["홍팀 평균", average(result.sumB, match.b), "번"]]);
         drawVersus(teams, { a: match.a.team, b: match.b.team }, result.winner);
+        stage.show({ step, text: `${teamById(teams, match[result.winner].team)?.name} 팀이 이겼어요!`, say: "휴대폰에서 결과를 다 보면 넘기세요." });
       } else {
-        put(phase, next ? `다음 경기: ${matchName(bracket, next)}` : "모든 경기가 끝났어요");
-        put(note, "출전하는 팀이 준비되면 시작하세요. 누르면 4초쯤 뒤에 3, 2, 1이 끝나고 출발해요.");
+        stage.stats([]);
         drawVersus(teams, next);
+        stage.show({ step, text: next ? `다음 경기: ${matchName(bracket, next)}` : "모든 경기가 끝났어요", say: "누르면 3, 2, 1을 세고 출발해요." });
       }
-      if (next) go.set({ key: `go${next.round}-${next.index}`, text: now === "bracket" ? "경기 시작" : "다음 경기 시작", hint: `${matchName(bracket, next)}: ${pairText(teams, next)}`, action: () => net.adminStartMatch(), enabled: connected });
-      else go.set({ key: "end", text: "시상식 열기", hint: "3등부터 차례로 발표해요", action: () => net.adminCeremony(), enabled: connected });
     } else if (now === "match") {
       const left = Math.max(0, TUG_MS - Math.max(0, elapsed));
-      put(phase, `${matchName(bracket, match)}${elapsed < 0 ? " 곧 시작해요" : ""}`);
-      put(bigValue, elapsed < 0 ? String(Math.ceil(-elapsed / 1000)) : (left / 1000).toFixed(1));
-      put(bigUnit, elapsed < 0 ? "초 뒤 출발" : "초 남음");
-      put(note, "끝나면 결과가 저절로 나와요.");
+      stage.stats([elapsed < 0 ? ["출발까지", Math.ceil(-elapsed / 1000), "초"] : ["남은 시간", (left / 1000).toFixed(1), "초", left <= 5000]]);
       drawVersus(teams, { a: match.a.team, b: match.b.team });
       live.bar.hidden = false;
       put(live.a, `평균 ${average(snapshot?.sumA ?? 0, match.a)}번`);
       put(live.b, `평균 ${average(snapshot?.sumB ?? 0, match.b)}번`);
       live.dot.style.left = `${50 - (snapshot?.pos ?? 0) * 46}%`;
+      stage.show({ step, text: matchName(bracket, match), live: true, wait: "끝나면 결과가 저절로 나와요" });
     } else {
-      const champion = teamById(teams, standings(bracket)[0]?.id);
-      put(phase, `${champion?.name ?? ""} 팀 우승!`);
-      put(note, "참가자 화면에서 시상식과 결과가 나오고 있어요. 다 보고 나면 누르세요. 누르면 결과 화면이 닫혀요.");
-      go.set({ key: "ceremony", text: "다시 하기", hint: "대기실로 돌아가 새 팀을 짜요", action: () => net.adminLobby(), enabled: connected });
+      stage.go.set({ key: "ceremony", text: "다시 하기", hint: "결과 화면을 닫고 새 팀을 짜요", action: () => net.adminLobby(), enabled: connected });
+      stage.stats([]);
       drawVersus(teams, null);
+      stage.show({ step, text: "시상식이 나오고 있어요", say: "다른 게임을 하려면 위에서 고르세요." });
     }
 
     drawBoard(state);
-    node.classList.toggle("teaming", now === "teams"); // 넓은 화면: 왼쪽 진행, 오른쪽 팀
+    stage.node.classList.toggle("teaming", now === "teams"); // 넓은 화면: 왼쪽 진행, 오른쪽 팀
     teamBox.hidden = lobby || now === "ceremony";
     if (!teamBox.hidden) {
-      editor.update({ teams, players, online, hint: now === "teams" ? "이름을 누른 다음 옮길 팀을 누르세요. 다른 사람을 누르면 서로 바뀌어요." : "지금 옮기면 다음 경기부터 반영돼요." });
+      editor.update({ teams, players, online, hint: now === "teams" ? "옮길 사람을 누르고, 갈 팀을 누르세요." : "지금 옮기면 다음 경기부터 반영돼요." });
       const loose = editor.looseCount();
       put(teamTitle, `팀 ${teams.length}개${loose ? `, 팀 없는 사람 ${loose}명` : ""}`);
       teamTitle.classList.toggle("alert", loose > 0);
     }
     list.node.hidden = !lobby && now !== "ceremony";
-    if (lobby) list.update({ heading: `참가자 ${players.length}명`, rows: lobbyRows(players, online), canClear: players.length > 0 });
-    else if (now === "ceremony") list.update({ heading: "연타왕", rows: (state.stats ?? []).map((p, i) => ({ idx: p.idx, name: p.name, no: i + 1, text: `${p.taps}번` })), canClear: false });
+    if (lobby) list.update({ heading: `참가자 ${players.length}명`, rows: lobbyRows(players, online), tags: true });
+    else if (now === "ceremony") list.update({ heading: "연타왕", rows: (state.stats ?? []).map((p, i) => ({ idx: p.idx, name: p.name, no: i + 1, text: `${p.taps}번` })) });
   }
-  return { node, update };
+  return { node: stage.node, update };
 }

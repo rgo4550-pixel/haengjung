@@ -8,7 +8,8 @@
 //    aggregator.js 위치 모으기·끊긴 사람 대신 달리기   codec.js 전원 위치 ↔ 짧은 문자열   interp.js 움직임 잇기
 //  net/tug.js             줄다리기왕: 내 연타 보내기, 줄 위치 중계
 //    tug-host.js 대회 진행(심판)   tug-codec.js 상태 ↔ 서버에 넣는 모양
-//  net/demo.js, tug-demo.js   Firebase 없는 체험판
+//  net/flower.js          무궁화 꽃이 피었습니다: 내 모습 보내기   flower-host.js 진행표·중계   flower-interp.js 움직임 잇기
+//  net/demo.js, tug-demo.js, flower-demo.js   Firebase 없는 체험판
 //
 // ── 새 게임을 더할 때 ── run.js나 tug.js처럼 createRoom({base:"rooms/<id>"})와 createAdmin으로 파일 하나를 만들고
 //  아래 ROOMS에 한 줄 더한다. 규칙(rooms/$game)은 공통이라 다시 게시하지 않아도 된다. 규칙이 정해 둔 것:
@@ -40,12 +41,15 @@ import { createLink } from "./net/link.js";
 import { createHub as createLiveHub, createDemoHub } from "./net/hub.js";
 import { createRunNet } from "./net/run.js";
 import { createTugNet } from "./net/tug.js";
+import { createFlowerNet } from "./net/flower.js";
+import { createDemoFlowerNet } from "./net/flower-demo.js";
 import { createDemoNet } from "./net/demo.js";
 import { createDemoTugNet } from "./net/tug-demo.js";
 
 const ROOMS = {
   run: { live: createRunNet, demo: createDemoNet },
   tug: { live: createTugNet, demo: createDemoTugNet },
+  flower: { live: createFlowerNet, demo: createDemoFlowerNet },
 };
 
 function safeStorage() {

@@ -152,7 +152,7 @@ ol, ul { list-style: none; }
 @keyframes iris { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(110% at 50% 50%); } }
 
 /* ---------- 게임 선택: 교문 앞에 세운 큰 카드 ---------- */
-.s-select { display: flex; flex-direction: column; padding: calc(var(--top) + var(--vh) * 5) 14px var(--bottom); background: #8fd6f7 url("../assets/art/travel_bg.webp") 50% 100% / cover; animation: iris .4s ease-out; }
+.s-select { display: flex; flex-direction: column; padding: calc(var(--top) + max(36px, var(--vh) * 5)) 14px var(--bottom); background: #8fd6f7 url("../assets/art/travel_bg.webp") 50% 100% / cover; animation: iris .4s ease-out; }
 .s-select::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(42, 30, 56, 0) 30%, rgba(42, 30, 56, .5)); }
 .select-title { flex: none; text-align: center; line-height: 1.12; }
 .select-title .sign { margin: 0 auto; }
@@ -170,7 +170,7 @@ ol, ul { list-style: none; }
 .game-letter { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border: 4px solid var(--ink-deep); border-radius: 15px; background: var(--yellow); color: var(--ink-deep); font-family: var(--title); font-weight: 400; font-size: 32px; line-height: 1; }
 .game-words { min-width: 0; line-height: 1.25; }
 .game-words strong { display: block; font-family: var(--title); font-weight: 400; font-size: 31px; line-height: 1.15; color: var(--ink-deep); }
-.game-words span { display: block; font-size: 14px; font-weight: 700; letter-spacing: -.02em; color: var(--ink-soft); word-break: keep-all; }
+.game-words > span { display: block; font-size: 14px; font-weight: 700; letter-spacing: -.02em; color: var(--ink-soft); word-break: keep-all; }
 .game-count { position: absolute; right: 9px; top: 9px; display: flex; align-items: center; gap: 5px; padding: 2px 11px 3px 9px; border-radius: 99px; background: var(--ink-deep); color: #fff; font-family: var(--title); font-size: 17px; font-variant-numeric: tabular-nums; }
 .game-count svg { width: 19px; }
 .game-call { position: absolute; left: 8px; top: -19px; display: none; align-items: center; gap: 5px; padding: 3px 15px 4px 8px; border: 4px solid var(--ink-deep); border-radius: 99px; background: var(--yellow); color: var(--ink-deep); font-family: var(--title); font-size: 19px; line-height: 1.3; }
@@ -179,18 +179,41 @@ ol, ul { list-style: none; }
 .called { box-shadow: 0 0 0 6px var(--yellow), 0 12px 0 4px var(--ink-deep); }
 .chosen .game-card:not(.picked) { opacity: .55; transition: opacity .2s; }
 .picked .game-letter { animation: spin-in .4s ease-out; }
+[data-game="flower"] .game-front img { animation: sneak 2.6s ease-in-out infinite; }
+/* 이름이 두 줄인 게임은 이름만 크게 */
+.two-line > span { display: block; white-space: nowrap; }
+.game-words strong.two-line { font-size: 25px; line-height: 1.06; }
+.game-words strong.two-line + span { display: none; }
+/* 게임이 셋이면 낮고 넓은 카드 세 장이 한 화면에 */
+.three { grid-auto-rows: minmax(118px, 1fr); gap: 25px; padding-top: 24px; }
+.three .game-plate { height: 64px; }
+.three .game-front { bottom: 64px; height: calc(100% - 64px + 18px); }
+.three .game-letter { width: 44px; height: 44px; font-size: 28px; }
+.three .game-words strong { font-size: 28px; }
+.three .game-words strong.two-line { font-size: 25px; line-height: 1.06; }
+@media (max-height: 740px) {
+  .select-title { display: flex; justify-content: center; gap: 9px; }
+  .select-title .sign { --size: min(8.7vw, 40px); margin: 0; }
+  .three { gap: 23px; }
+  .three .game-plate { height: 54px; padding: 0 11px; gap: 10px; }
+  .three .game-front { bottom: 54px; height: calc(100% - 54px + 16px); }
+  .three .game-letter { width: 37px; height: 37px; border-width: 3px; border-radius: 12px; font-size: 24px; }
+  .three .game-words strong { font-size: 24px; line-height: 1.1; } .three .game-words strong.two-line { font-size: 21.5px; } .three .game-words > span { font-size: 13px; line-height: 1.2; }
+}
 /* 게임이 넷 이상이면 두 줄로 */
 .game-list.many { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(190px, 1fr); }
 .many .game-card { max-height: 250px; }
 .many .game-plate { height: 62px; gap: 8px; padding: 0 9px; }
 .many .game-letter { width: 36px; height: 36px; border-width: 3px; border-radius: 11px; font-size: 22px; }
-.many .game-words strong { font-size: 22px; letter-spacing: -.03em; }
-.many .game-words span { display: none; }
+.many .game-words strong { font-size: 22px; letter-spacing: -.03em; } .many .game-words strong.two-line { font-size: 19px; }
+.many .game-words > span { display: none; }
 .many .game-front { bottom: 62px; height: calc(100% - 62px); }
 .many .game-call { left: 0; padding-right: 11px; font-size: 16px; }
 @keyframes deal { from { transform: translateY(70px) rotate(3deg) scale(.86); opacity: 0; } }
 @keyframes jog { from { transform: translate(-3px, 0); } to { transform: translate(3px, -5px); } }
 @keyframes tug { 0%, 100% { transform: translateX(-7px); } 25%, 60% { transform: translateX(7px); } 42% { transform: translateX(-2px); } }
+/* 살금살금 가다가 얼음! */
+@keyframes sneak { 0% { transform: translateX(-7px); } 14% { transform: translate(-3px, -4px); } 28% { transform: translateX(1px); } 42% { transform: translate(5px, -4px); } 54%, 88% { transform: translateX(8px); } 100% { transform: translateX(-7px); } }
 @keyframes nudge { 50% { transform: translateY(-4px) rotate(-1.5deg); } }
 @keyframes spin-in { 50% { transform: scale(1.25) rotate(-10deg); } }
 
@@ -215,8 +238,10 @@ ol, ul { list-style: none; }
 .fatal p { margin: 10px 0 20px; text-align: center; word-break: keep-all; }
 .callBox { text-align: center; }
 .call-art { width: 96px; margin: 2px auto 4px; display: block; animation: nudge .5s ease-in-out infinite; }
-.callBox .popup-title { word-break: keep-all; }
-.callBox p { margin: 6px 0 18px; font-size: 15px; font-weight: 700; color: var(--ink-soft); word-break: keep-all; }
+.callBox .popup-title { font-size: 34px; line-height: 1.15; word-break: keep-all; }
+.callBox .call-who { margin: 0 0 2px; }
+.callBox p { margin: 8px 0 18px; font-size: 15px; font-weight: 700; color: var(--ink-soft); word-break: keep-all; }
+.call-buttons .btn { white-space: nowrap; padding-left: 0; padding-right: 0; }
 .call-buttons { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
 .btn.quiet { min-height: 52px; background: #fff; color: var(--ink-deep); font-size: 20px; box-shadow: inset 0 -5px 0 #ddd5e4, 0 5px 0 var(--ink-deep); }
 .btn.quiet:active { box-shadow: inset 0 3px 0 #ddd5e4, 0 1px 0 var(--ink-deep); }
@@ -237,7 +262,7 @@ ol, ul { list-style: none; }
 .lobby-card { position: absolute; left: 16px; right: 16px; bottom: calc(var(--bottom) + 8px); padding: 13px 16px 15px; border: 4px solid var(--ink-deep); border-radius: 20px; background: #fff; text-align: center; }
 .lobby-me { font-size: 15px; color: var(--ink-soft); }
 .lobby-me b { margin-left: 4px; font-size: 18px; font-weight: 900; color: var(--ink-deep); }
-.lobby-wait { font-family: var(--title); font-size: 24px; line-height: 1.35; color: var(--ink-deep); animation: breathe 2.4s ease-in-out infinite; }
+.lobby-wait { word-break: keep-all; font-family: var(--title); font-size: 24px; line-height: 1.35; color: var(--ink-deep); animation: breathe 2.4s ease-in-out infinite; }
 .count { position: absolute; left: 50%; top: 41%; font-size: min(62vw, 290px); line-height: 1; --edge: 26px; color: var(--yellow); transform: translate(-50%, -50%); animation: slam 1s cubic-bezier(.1, .9, .3, 1) both; }
 .count::before { text-shadow: 0 12px 0 var(--ink-deep); }
 .count.c2 { color: #fff; }
@@ -324,7 +349,8 @@ ol, ul { list-style: none; }
 .tapping .offline { bottom: calc(var(--panel) + 14px); }
 [data-screen="results"] .offline { bottom: auto; top: calc(var(--top) + 40px); }
 .toast { bottom: calc(var(--panel) + 60px); padding: 10px 20px 11px; background: var(--ink-deep); color: #fff; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
-[data-screen="select"] .toast { bottom: auto; top: calc(var(--top) + 66px); background: var(--yellow); color: var(--ink-deep); box-shadow: 0 0 0 3px var(--ink-deep); font-size: 15px; }
+/* 제목 위 빈 띠에 들어간다 */
+[data-screen="select"] .toast { bottom: auto; top: calc(var(--top) - 4px); padding: 4px 16px 5px; background: var(--yellow); color: var(--ink-deep); box-shadow: 0 0 0 3px var(--ink-deep); font-size: 14px; }
 .toast.show { opacity: 1; visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {

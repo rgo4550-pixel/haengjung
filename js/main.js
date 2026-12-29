@@ -7,11 +7,12 @@ import { createUI } from "./ui.js";
 import { createTapButton, createFx, sound } from "./fx.js";
 import { createRun } from "./games/run.js";
 import { createTug } from "./games/tug.js";
+import { createFlower } from "./games/flower.js";
 
 // iOS 15.0~15.3에는 없는 기능
 if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value(i) { return this[i < 0 ? this.length + i : i]; } });
 
-const PLAY = { run: createRun, tug: createTug };
+const PLAY = { run: createRun, tug: createTug, flower: createFlower };
 const demo = new URLSearchParams(location.search).has("demo") || "demo" in document.documentElement.dataset;
 const $ = (id) => document.getElementById(id);
 const QUALITY_KEY = "hj-quality";

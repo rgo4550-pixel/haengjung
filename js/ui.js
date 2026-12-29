@@ -2,6 +2,8 @@
 //   js/ui/kit.js     화면 파일들이 함께 쓰는 도구
 //   js/ui/select.js  게임 선택창
 //   js/ui/tug.js     줄다리기왕 화면 (ui.tug)
+//   js/ui/flower.js  무궁화 꽃이 피었습니다 화면 (ui.flower)
+//   js/ui/minitrack.js  모두의 위치를 보여 주는 작은 트랙
 //
 // 약속(docs/ARCHITECTURE.md, docs/GAMES.md)에 더해 추가로 쓸 수 있는 것
 //   ui.onMute(cb)      소리 버튼을 누르면 cb(true=끄기 | false=켜기)
@@ -13,10 +15,12 @@
 //   완주(showFinish)하거나 달리기를 구경 중이면 #tapHost는 내려가고 panelHeight()는 0이 된다.
 import { CREDIT, NAME_MAX, TRACK_M } from "./config.js";
 import { GAMES } from "./games.js";
-import { art, artReady, button, ceremonyNote, ceremonyTitle, draw, el, loaded, medal, outlined, play, preload, reduced, seconds, setOutlined, sign, toward, trimName, wait } from "./ui/kit.js";
+import { art, artReady, button, ceremonyNote, ceremonyTitle, draw, el, medal, outlined, play, preload, reduced, seconds, setOutlined, sign, gameTitle, trimName, wait } from "./ui/kit.js";
 import { cardArt, createSelect } from "./ui/select.js";
 import { createResults } from "./ui/results.js";
 import { createTugUI } from "./ui/tug.js";
+import { createFlowerUI } from "./ui/flower.js";
+import { createMiniTrack } from "./ui/minitrack.js";
 
 // 제목 로고: 한 덩어리 그림(assets/art/logo.svg). 다 받은 다음에 통째로 내려온다
 function titleLogo() {
@@ -65,13 +69,22 @@ const HOWTO = {
       ["한 사람 평균으로 겨뤄요", "인원이 달라도 공평해요.", () => art("howto_team")],
     ],
   },
+  flower: {
+    title: "이렇게 해요",
+    hurry: "벌써 시작했어요! 확인을 누르고 출발하세요",
+    list: [
+      ["술래가 외칠 때 연타하세요", "빨리 누를수록 빨리 가요.", () => art("howto_flower1")],
+      ["돌아보기 전에 손을 떼세요", "멈출 때 조금 미끄러져요.", () => art("howto_flower2")],
+      ["걸리면 뒤로 날아가요", "탈락은 없어요. 다시 가면 돼요.", () => art("howto_flower3")],
+    ],
+  },
 };
 // 방법을 읽는 동안 바뀌어도 안내를 닫지 않는 화면
-const UNDER_POPUP = new Set(["lobby", "race", "tug-teams", "tug-bracket", "tug-match"]);
+const UNDER_POPUP = new Set(["lobby", "race", "tug-teams", "tug-bracket", "tug-match", "flower-play"]);
 
 // ---------- 본체 ----------
 export function createUI(root) {
-  preload(["travel_bg", "travel_run", "howto_tap", "runner_run", "runner_tap", "runner_cheer", "howto_podium", "faces", "crew", "podium", "star", "crown", "medal1", "medal2", "medal3", ...GAMES.flatMap((game) => cardArt(game.id)), "howto_pull", "howto_tug", "howto_team", "teams", "tug_rope", "tug_knot", "trophy", "horn"]);
+  preload(["travel_bg", "travel_run", "howto_tap", "runner_run", "runner_tap", "runner_cheer", "howto_podium", "faces", "crew", "podium", "star", "crown", "medal1", "medal2", "medal3", ...GAMES.flatMap((game) => cardArt(game.id)), "howto_pull", "howto_tug", "howto_team", "howto_flower1", "howto_flower2", "howto_flower3", "teams", "tug_rope", "tug_knot", "trophy", "horn"]);
   const stage = root.closest("#stage") || root.parentElement;
   const tapHost = document.getElementById("tapHost");
   const screenLayer = el("div", "layer screens");
@@ -108,7 +121,7 @@ export function createUI(root) {
     cleanup = null;
     screen = name;
     stage.dataset.screen = name;
-    stage.classList.toggle("playing", name === "race" || name === "tug-match");
+    stage.classList.toggle("playing", name === "race" || name === "tug-match" || name === "flower-play");
     stage.classList.remove("tapping");
     if (name !== "race") race = null;
     if (name !== "lobby") closeCall?.();
@@ -330,7 +343,7 @@ export function createUI(root) {
     const yes = button("btn", "이동하기");
     const no = button("btn quiet", "나중에");
     buttons.append(no, yes);
-    box.append(art("horn", "call-art"), el("h2", "popup-title", `관리자가 ${toward(title)} 불러요`), el("p", "", "지금 이동하면 바로 그 게임 대기실로 가요."), buttons);
+    box.append(art("horn", "call-art"), el("p", "call-who", "관리자가 불러요"), gameTitle("h2", title, "popup-title"), el("p", "", "이동하면 바로 대기실로 가요."), buttons);
     const close = popup("callBox", box);
     return new Promise((done) => {
       const answer = async (go) => {
@@ -425,7 +438,7 @@ export function createUI(root) {
     open("race", node);
     stage.classList.toggle("tapping", !watching);
 
-    const mini = createMiniTrack(canvas);
+    const mini = createMiniTrack(canvas, { goal: TRACK_M });
     cleanup = mini.destroy;
     race = {
       node, watching, done: false, stamp: null, ranked: false, mini, rankBox, board, rank, total, watchTitle, watchLeft, leaders, clock, left,
@@ -592,6 +605,7 @@ export function createUI(root) {
     showTitle, askNickname, showTravel, ...createSelect(shell), showHowto, showCall, showLobby, showCountdown, showRace, updateRace,
     showFinish, showCeremony, showResults: results.showRunResults, setConnection, toast, showFatal, setMuted,
     tug: { ...createTugUI(shell), showResults: results.showTugResults },
+    flower: { ...createFlowerUI(shell), showResults: results.showFlowerResults },
     onMute: (cb) => { muteListener = cb; },
     onBack: (cb) => { backListener = cb; refreshBack(); },
     hudHeight: () => {
@@ -603,113 +617,6 @@ export function createUI(root) {
       const cover = screenLayer.querySelector("[data-cover]"); // 아래를 가리는 결과판
       return cover ? Math.round(stage.getBoundingClientRect().bottom - cover.getBoundingClientRect().top) : 0;
     },
-  };
-}
-
-// ---------- 미니 트랙: 전원이 어디쯤 있는지 ----------
-function createMiniTrack(canvas) {
-  const ctx = canvas.getContext("2d");
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const heads = []; // idx별로 미리 그려 둔 얼굴
-  let ground = null;
-  let width = 0;
-  let height = 0;
-  let myHead = null;
-  let skip = false;
-
-  function head(idx, color, radius, ring) {
-    const image = document.createElement("canvas");
-    const size = radius * 2 + 4;
-    image.width = image.height = Math.ceil(size * ratio);
-    image.half = size / 2;
-    const g = image.getContext("2d");
-    g.scale(ratio, ratio);
-    g.beginPath();
-    g.arc(size / 2, size / 2, radius, 0, 7);
-    g.fillStyle = ring;
-    g.fill();
-    g.beginPath();
-    g.arc(size / 2, size / 2, radius - 1.2, 0, 7);
-    g.fillStyle = color;
-    g.fill();
-    g.clip();
-    g.imageSmoothingQuality = "high";
-    const wide = radius * 2.25;
-    g.drawImage(loaded.faces.image, (idx % 10) * 72, Math.floor(idx / 10) * 72, 72, 72, size / 2 - wide / 2, size / 2 - wide * 0.56, wide, wide);
-    return image;
-  }
-
-  function layout() {
-    if (!canvas.clientWidth || (canvas.clientWidth === width && canvas.clientHeight === height)) return;
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ground = document.createElement("canvas");
-    ground.width = canvas.width;
-    ground.height = canvas.height;
-    const g = ground.getContext("2d");
-    g.scale(ratio, ratio);
-    const top = 15, tall = height - top;
-    g.fillStyle = "#c2412f";
-    g.beginPath();
-    if (g.roundRect) g.roundRect(0, top, width, tall, 8); else g.rect(0, top, width, tall);
-    g.fill();
-    g.clip();
-    g.fillStyle = "rgba(255,255,255,.4)";
-    for (let lane = 1; lane < 4; lane++) g.fillRect(0, top + (tall * lane) / 4 - 0.5, width, 1);
-    g.fillStyle = "#fff";
-    g.fillRect(16, top, 2, tall);
-    for (let row = 0; row < tall / 4; row++) for (let col = 0; col < 2; col++) {
-      g.fillStyle = (row + col) % 2 ? "#2a1e38" : "#fff";
-      g.fillRect(width - 22 + col * 4, top + row * 4, 4, 4);
-    }
-  }
-  const watcher = new ResizeObserver(layout);
-  watcher.observe(canvas);
-  layout();
-
-  const place = (x) => 17 + (Math.min(Math.max(x, 0), TRACK_M) / TRACK_M) * (width - 36);
-
-  return {
-    draw(xs, entrants, myIdx, myX, colorOf) {
-      skip = !skip; // 두 프레임에 한 번이면 충분하다
-      if (skip || !ground || !loaded.faces.image.naturalWidth) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(ground, 0, 0);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      let racing = false;
-      for (let k = 0; k < entrants.length; k++) {
-        const idx = entrants[k];
-        if (idx === myIdx) { racing = true; continue; }
-        if (xs[idx] < 0) continue;
-        const image = heads[idx] || (heads[idx] = head(idx, colorOf(idx), 7, "#fff"));
-        const y = 14 + ((height - 14) * (((idx * 5) % 8) + 0.5)) / 8;
-        ctx.drawImage(image, place(xs[idx]) - image.half, y - image.half, image.half * 2, image.half * 2);
-      }
-      if (!racing) return;
-      if (!myHead) {
-        myHead = head(myIdx, colorOf(myIdx), 12, "#ffe600");
-      }
-      const mx = place(myX);
-      const my = 19 + (height - 19) / 2;
-      ctx.drawImage(myHead, mx - myHead.half, my - myHead.half, myHead.half * 2, myHead.half * 2);
-      ctx.fillStyle = "#ffe600";
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(mx - 11, 0, 22, 16, 5); else ctx.rect(mx - 11, 0, 22, 16);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(mx - 4, 15);
-      ctx.lineTo(mx + 4, 15);
-      ctx.lineTo(mx, 19);
-      ctx.fill();
-      ctx.fillStyle = "#2a1e38";
-      ctx.font = "13px Jua, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("나", mx, 12.5);
-    },
-    destroy: () => watcher.disconnect(),
   };
 }
 

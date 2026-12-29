@@ -1,18 +1,18 @@
 # 행정초 오락실 — 여러 게임을 담는 구조
 
-`docs/ARCHITECTURE.md`(달리기왕의 약속)에 더해지는 약속이다. 게임은 앞으로 계속 늘어난다.
+`docs/ARCHITECTURE.md`(달리기왕의 약속)에 더해지는 약속이다. 무궁화 꽃이 피었습니다의 약속은 `docs/FLOWER.md`에 있다. 게임은 앞으로 계속 늘어난다.
 그래서 **공통 껍데기 + 게임별 파일**로 나눈다.
 
 ## 전체 흐름
-첫 화면 `행정초 오락실` → 닉네임 → `행정초 운동장으로 이동중...` → **게임 선택**(A 달리기왕 / B 줄다리기왕) → 게임 방법 → 그 게임의 대기실 → 경기.
+첫 화면 `행정초 오락실` → 닉네임 → `행정초 운동장으로 이동중...` → **게임 선택**(A 달리기왕 / B 줄다리기왕 / C 무궁화 꽃이 피었습니다) → 게임 방법 → 그 게임의 대기실 → 경기.
 대기실에서는 `게임 고르기`로 되돌아올 수 있다. 관리자가 "모두 부르기"를 누르면 선택창과 다른 게임 대기실에 있는 사람에게 안내가 뜬다.
 
 | 공통 | 게임별 |
 |---|---|
-| `js/games.js` 게임 목록, `js/main.js` 껍데기(입장·선택·프레임) | `js/games/run.js`, `js/games/tug.js` 한 게임의 진행 |
-| `js/ui.js`, `css/style.css` | `js/ui/tug.js`, `css/tug.css` |
-| `js/scene.js` + `js/scene/*` | `js/scene/tug*.js` |
-| `js/net/firebase.js`(자리·접속·이름) | `js/net/tug*.js`, `js/physics.js`, `js/games/tug-rules.js` |
+| `js/games.js` 게임 목록, `js/main.js` 껍데기(입장·선택·프레임) | `js/games/run.js`, `js/games/tug.js`, `js/games/flower.js` 한 게임의 진행 (개인전 시상식은 `js/games/ceremony.js`를 함께 쓴다) |
+| `js/ui.js`, `css/style.css` | `js/ui/tug.js`, `css/tug.css`, `js/ui/flower.js`, `css/flower.css` |
+| `js/scene.js` + `js/scene/*` | `js/scene/tug*.js`, `js/scene/flower*.js` |
+| `js/net/firebase.js`(자리·접속·이름) | `js/net/tug*.js`, `js/net/flower*.js`, `js/physics.js`, `js/games/tug-rules.js`, `js/games/flower-rules.js` |
 
 ### 새 게임을 추가할 때
 1. `js/games.js`에 한 줄  2. `js/games/<id>.js` 진행  3. 화면·장면·관리자 탭  4. 서버 규칙은 `rooms/$game`이 공통이라 **다시 게시하지 않아도 된다**(그렇게 만든다).
@@ -37,7 +37,7 @@ createNet({demo, game:'run'|'tug'}) → net   // 예전 createNet({demo})는 run
 net.leave() → Promise             // 자리를 비우고 모든 구독을 끊는다. 다른 게임으로 갈 때
 ```
 달리기왕은 지금처럼 `/game`, 줄다리기부터는 `/rooms/<id>`를 쓴다. **새 규칙을 게시하기 전에도 달리기왕은 지금처럼 돌아가야 한다**(줄다리기만 안내 문구와 함께 막힌다: Error.code `'rules'`).
-자리 idx·입장·새로고침 복귀·연결·관리자 로그인·kick·clearAll은 두 게임이 같은 코드를 쓴다.
+자리 idx·입장·새로고침 복귀·연결·관리자 로그인·kick·clearAll은 모든 게임이 같은 코드를 쓴다.
 
 줄다리기 net:
 ```js

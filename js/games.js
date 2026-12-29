@@ -3,5 +3,6 @@
 export const GAMES = [
   { id: "run", letter: "A", title: "달리기왕", line: "버튼을 연타해 결승선까지 달려요" },
   { id: "tug", letter: "B", title: "줄다리기왕", line: "팀끼리 힘을 모아 줄을 당겨요" },
+  { id: "flower", letter: "C", title: "무궁화 꽃이 피었습니다", line: "술래가 돌아보면 멈춰요" },
 ];
 export const gameOf = (id) => GAMES.find((g) => g.id === id) ?? null;

@@ -9,12 +9,12 @@ const FINISHED = 1 << 17;
 const EMPTY = (1 << 18) - 1;
 const X_SCALE = 600;
 
-function put(n, width) {
+export function put(n, width) {
   let s = "";
   for (let i = width - 1; i >= 0; i--) s += ABC[(n >> (6 * i)) & 63];
   return s;
 }
-function take(s, at, width) {
+export function take(s, at, width) {
   let n = 0;
   for (let i = at; i < at + width; i++) n = n * 64 + (VALUE.get(s[i]) ?? 0);
   return n;

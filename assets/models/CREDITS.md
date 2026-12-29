@@ -28,3 +28,10 @@
 | drumBlue, drumRed, cooler, bench, trophy | 직접 만듦 | mojulo 3.3.0(Apache-2.0)으로 설계 | 큰북, 아이스박스, 벤치, 시상대 트로피 |
 
 줄, 리본, 응원 막대, 팀 조끼, 심판의 깃발은 코드로 직접 만들었습니다.
+
+## 무궁화 꽃이 피었습니다 (`flower.glb`, `flower_tiger.webp`, `flower_props.webp`, `flower_bloom.webp`, `flower_flags.webp`)
+
+술래 호랑이, 무궁화나무 줄기, 무궁화 꽃과 잎 그림은 모두 이 게임을 위해 직접 만들었습니다(파이썬으로 모양을 만들고 Blender 5.3.1로 구움). 밖에서 받은 모델은 없습니다.
+'술래' 글자의 글꼴은 Jua(우아한형제들, SIL OFL 1.1)입니다. 담장, 울타리, 만국기 줄은 코드로 만들었고(`js/scene/flower-field.js`), 길가의 나무는 위 표의 oak·forest입니다.
+
+만국기 그림 24장(`flower_flags.webp`, 첫 칸이 태극기)은 [flag-icons](https://github.com/lipis/flag-icons) 7.10.0의 4:3 국기를 그대로 모은 것입니다. MIT License, Copyright (c) 2013 Panayiotis Lipiridis. 허가 문구 전문은 `assets/art/CREDITS.md`의 MIT License와 같습니다.

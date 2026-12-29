@@ -2,8 +2,9 @@
 // 우리가 직접 구운 단순한 GLB(위치·법선·정점색만)라서 큰 로더 없이 필요한 만큼만 읽는다.
 import * as THREE from "../vendor/three.module.min.js";
 
-const TYPES = { 5120: Int8Array, 5123: Uint16Array, 5126: Float32Array };
-const SIZE = { SCALAR: 1, VEC3: 3, VEC4: 4 };
+const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5126: Float32Array };
+const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const NAMES = { POSITION: "position", NORMAL: "normal", COLOR_0: "color", TEXCOORD_0: "uv", _SKIN: "aSkin" }; // 있는 것만 읽는다
 
 /** → { oak: BufferGeometry, hotdog: BufferGeometry, ... } */
 export async function loadProps(url) {
@@ -23,10 +24,9 @@ export async function loadProps(url) {
   const out = {};
   for (const m of gltf.meshes) {
     const p = m.primitives[0], g = new THREE.BufferGeometry();
-    g.setAttribute("position", attribute(p.attributes.POSITION));
-    g.setAttribute("normal", attribute(p.attributes.NORMAL));
-    g.setAttribute("color", attribute(p.attributes.COLOR_0));
+    for (const [key, i] of Object.entries(p.attributes)) if (NAMES[key]) g.setAttribute(NAMES[key], attribute(i));
     g.setIndex(attribute(p.indices));
+    if (m.extras?.size) g.userData.size = m.extras.size; // 자리를 -1~1로 줄여 담은 모델의 실제 크기
     out[m.name] = g;
   }
   return out;

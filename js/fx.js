@@ -9,16 +9,25 @@
 //  - onTap(ts, pos): pos는 {x, y} 화면(client) 좌표. 매번 같은 객체를 다시 쓰므로 보관하지 말 것
 //  - fx.fever: 빠른 연타가 이어지는 중이면 true
 //  - fx.setQuality(0|1|2): 파티클 양과 해상도, fx.clear(): 화면의 이펙트 모두 지우기
-//  - fx.tapBurst(x, y, power, kind): kind "run"(기본) | "pull" 밧줄 올과 흙먼지 | "cheer" 하트와 음표
-//  - sound.play("pull" | "cheer", {power}): 줄다리기의 연타 소리(당기기, 손뼉). "tap"처럼 겹침을 제한한다
-//  - sound.prepare("run" | "tug"): 그 게임의 녹음 소리와 곡을 미리 받는다. 게임에 들어갈 때 한 번 부른다
+//  - fx.tapBurst(x, y, power, kind): kind "run"(기본) | "pull" 밧줄 올과 흙먼지 | "cheer" 하트와 음표 | "sneak" 꽃잎과 먼지
+//  - fx.splash(big): 물벼락. big이면 내가 맞은 것, 아니면 옆에서 튄 것
+//  - fx.frost(): 화면 가장자리가 확 얼었다 녹는다
+//  - fx.prepare("flower"): 물과 얼음 그림을 미리 만들어 첫 효과가 멈칫하지 않게 한다. "sneak" 연타를 해도 알아서 만든다
+//  - sound.play("pull" | "cheer" | "sneak", {power}): 연타 소리(당기기, 손뼉, 살금 발소리). "tap"처럼 겹침을 제한한다
+//  - sound.prepare("run" | "tug" | "flower"): 그 게임의 녹음 소리와 곡을 미리 받는다. 게임에 들어갈 때 한 번 부른다
 //  - sound.ambience(0..1): 관중석 소리. 매 프레임 불러도 된다. 0이면 멈춘다
+//  - sound.chant({say, left, style}): 술래의 외침. left(ms) 뒤에 딱 끝난다. 매 프레임 불러도 되고 null이면 멈춘다
+//      style은 "slow" | "normal" | "fast" | "flash" | "hold" | "rush" (js/games/flower-rules.js의 STYLES)
+//  - sound.musicDuck(true): 음악을 확 줄인다. 술래가 노려보는 동안 쓴다
+//  - sound.music("flower", 초, {fastFrom}): fastFrom(초)부터 곡이 빨라진다. 막판에 쓴다
 //  - 첫 터치에서 소리가 자동으로 켜지므로 sound.unlock()을 빠뜨려도 동작한다
 
 import { createMusic } from "./music.js";
 import { BURSTS, allWords, wordStart, drawExtras } from "./fx/bursts.js";
 import { LOOKS, LOOK_CSS, lookOf, buildCoil } from "./fx/looks.js";
 import { createSamples, LOOP } from "./fx/samples.js";
+import { createChant } from "./fx/chant.js";
+import { createScreenFx } from "./fx/screen.js";
 
 const clamp01 = (n) => (n > 0 ? (n < 1 ? n : 1) : 0);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -364,6 +373,7 @@ export function createTapButton(host, { onTap, label: firstLabel = "달려!" }) 
     pad.setAttribute("aria-disabled", String(!enabled));
     pad.classList.toggle("fx-pull", look === LOOKS.pull);
     pad.classList.toggle("fx-cheer", look === LOOKS.cheer);
+    pad.classList.toggle("fx-sneak", look === LOOKS.sneak);
     pad.setAttribute("aria-label", enabled ? `${text} ${look.hint}` : "준비 중. 출발하면 누를 수 있어요");
     label.textContent = enabled ? text : "준비";
   }
@@ -409,7 +419,7 @@ export function createTapButton(host, { onTap, label: firstLabel = "달려!" }) 
       }
       wake();
     },
-    /** '달려!' | '당겨!' | '응원!' 글자에 어울리는 모습으로 바뀐다. */
+    /** '달려!' | '당겨!' | '응원!' | '살금살금' 글자에 어울리는 모습으로 바뀐다. */
     setLabel(value) {
       if (text === value) return;
       text = value;
@@ -436,6 +446,7 @@ const PAPER = 7; // 꽃가루 색종이 (7~12)
 const PAPER_COLORS = ["#c8352b", "#ffe600", "#549b3d", "#8f6bc0", "#ffffff", "#ff8a2b"];
 const FIBER = PAPER + PAPER_COLORS.length; // 밧줄 올 2칸
 const CUTE = FIBER + 2; // 하트, 음표
+const PETAL = CUTE + 2; // 무궁화 꽃잎 2칸
 const FEVER_WORD = 6;
 
 // 파티클 한 개 = 숫자 14개. 미리 잡아 둔 배열만 쓰므로 게임 중에 메모리를 새로 만들지 않는다.
@@ -455,7 +466,7 @@ function starPath(g, cx, cy, spikes, outer, inner, twist = -Math.PI / 2) {
 
 function drawAtlas() {
   const canvas = document.createElement("canvas");
-  canvas.width = CELL * (CUTE + 2);
+  canvas.width = CELL * (PETAL + 2);
   canvas.height = CELL;
   const g = canvas.getContext("2d");
   const mid = CELL / 2;
@@ -580,6 +591,15 @@ export function createFx(canvas) {
   let combo = 0;
   let nextWord = 5;
   let fever = false;
+  const screen = createScreenFx(calm);
+  let warmed = false;
+
+  // 무궁화 꽃이 피었습니다에서만 쓰는 큰 그림들은 그 게임을 할 때 만든다
+  function prepare(game) {
+    if (game !== "flower" || warmed) return;
+    warmed = true;
+    screen.warm(w, h);
+  }
 
   function resize() {
     const cw = canvas.clientWidth;
@@ -648,6 +668,7 @@ export function createFx(canvas) {
 
   function tapBurst(x, y, power, kind = "run") {
     const style = BURSTS[kind];
+    if (kind === "sneak") prepare("flower");
     const k = clamp01(power);
     const justFever = trackRate();
     const soft = calm();
@@ -679,6 +700,11 @@ export function createFx(canvas) {
     for (let i = 0; i < Math.round(pieces * style.cute * 0.7); i++) {
       spawn(CUTE + (i & 1), x + rand(-80, 80), y - rand(10, 50), rand(-120, 120), rand(-430, -260) * force, -60, 1.5, rand(17, 27), 0.15, rand(0.6, 0.95), rand(-1.5, 1.5), 0);
       p[(count - 1) * F + ROT] = rand(-0.35, 0.35); // 거꾸로 뒤집히지 않게
+    }
+    // 꽃잎은 팔랑팔랑 돌며 옆으로 흩어진다
+    for (let i = 0; i < Math.round(pieces * style.petal); i++) {
+      const side = i % 2 ? 1 : -1;
+      spawn(PETAL + (i & 1), x + side * rand(40, 100), y - rand(0, 40), side * rand(60, 240) * force, rand(-430, -230) * force, 420, 1.9, rand(17, 28), 0, rand(0.6, 1), rand(-4, 4), rand(3, 7));
     }
     if (soft) return;
     const sparks = Math.round((5 + k * 4 + (fever ? 4 : 0)) * amount * style.spark);
@@ -836,7 +862,7 @@ export function createFx(canvas) {
       volleyWait = 0.55;
       fireVolley();
     }
-    let active = count > 0 || line > 0.42;
+    let active = count > 0 || line > 0.42 || screen.active;
     for (let i = 0; i < rings.length; i++) active ||= rings[i].age < 1;
     for (let i = 0; i < words.length; i++) active ||= words[i].age < 1;
     if (!active && !dirty) return; // 보여 줄 것이 없으면 아무 일도 하지 않는다
@@ -845,15 +871,33 @@ export function createFx(canvas) {
     dirty = active;
     if (!active) return;
     drawLines(step);
+    if (screen.active) screen.draw(g, step, w, h, dpr);
     drawRings(step);
     drawParticles(step);
     drawWordsNow(step);
     g.globalAlpha = 1;
   }
 
+  // 얼음 조각이 가장자리에서 반짝 튄다
+  function iceChips() {
+    if (calm()) return;
+    for (let i = 0; i < Math.round(16 * amount); i++) {
+      const left = i % 2 === 0;
+      spawn(PAPER + 4, left ? rand(0, 30) : w - rand(0, 30), rand(0.06, 0.62) * h, (left ? 1 : -1) * rand(120, 420), rand(-220, 60), 700, 1.6, rand(5, 11), -0.3, rand(0.4, 0.75), rand(-9, 9), rand(8, 16));
+    }
+  }
+
   resize();
   return {
     tapBurst,
+    prepare,
+    splash(big = true) {
+      screen.splash(big, w, h);
+    },
+    frost() {
+      screen.frost(w, h);
+      iceChips();
+    },
     confetti() {
       volleys = calm() ? 1 : 3;
       volleyWait = 0;
@@ -868,10 +912,12 @@ export function createFx(canvas) {
       volleys = 0;
       lineGoal = line = 0;
       for (const item of [...rings, ...words]) item.age = 1;
+      screen.clear();
     },
     setQuality(level) {
       limit = [90, 200, CAP][level] ?? 200;
       amount = [0.5, 1, 1.15][level] ?? 1;
+      screen.setAmount(amount);
       dprCap = [1, 1.5, 2][level] ?? 1.5;
       count = Math.min(count, limit);
       resize();
@@ -992,13 +1038,21 @@ const STAND_INS = {
   lose: [1.6, notes([392, 370, 349.2, 311.1], 0.24)],
   reveal: [1.2, notes([392, 523.3, 784], 0.13)],
   pull: [0.17, () => (t) => thump(t, 360, 130, 0.02, 0.045) * 0.9 + noise() * decay(t, 0.02) * 0.3],
+  sneak: [0.13, () => (t) => thump(t, 300, 170, 0.018, 0.025) * 0.5 + noise() * (decay(t, 0.02) + decay(t - 0.045, 0.02) * 0.7) * 0.25],
+  turn: [0.9, () => (t) => noise() * Math.max(0, 1 - Math.abs(t - 0.08) / 0.08) * 0.35 + thump(t - 0.17, 190, 62, 0.035, 0.16) * 1.2 + brass(t - 0.18, 146.8, 0.4) * 0.4 + brass(t - 0.18, 207.7, 0.4) * 0.35],
+  throw: [0.3, roar(0.3, 0.6)],
+  splash: [0.9, () => (t) => noise() * (decay(t, 0.05) * 0.8 + decay(t, 0.28) * 0.35) + thump(t, 240, 80, 0.03, 0.08) * 0.6],
+  ice: [0.8, () => (t) => [1175, 1568, 1976, 2349].reduce((v, hz, i) => v + (t > i * 0.045 ? tone(t, hz) * decay(t - i * 0.045, 0.16) * 0.28 : 0), noise() * decay(t, 0.02) * 0.5)],
+  arrive: [1.4, notes([392, 493.9, 587.3, 784], 0.09)],
+  gasp: [0.7, roar(0.7, 0.4)],
   cheer: [0.12, () => (t) => noise() * (decay(t, 0.012) + decay(t - 0.012, 0.03) * 0.8) * 0.7],
 };
-const TAPS = new Set(["tap", "pull", "cheer"]); // 연타로 겹쳐 나는 소리
+const TAPS = new Set(["tap", "pull", "cheer", "sneak"]); // 연타로 겹쳐 나는 소리
 const LEVEL = { tap: 0.6, click: 0.45, count: 0.7, go: 0.8, finish: 0.7, drum: 0.7, fanfare: 0.75 };
 const MUTE_KEY = "haengjung-muted";
 const MAX_VOICES = 10;
 const MAX_TAPS = 4;
+const UNDER_VOICE = 0.35; // 술래가 외치는 동안 연타 소리와 음악을 이만큼으로 줄여 말이 또렷이 들리게 한다
 
 function readMuted() {
   try {
@@ -1018,6 +1072,7 @@ function createSound() {
   const samples = createSamples();
   const lastAt = {}; // 같은 소리가 거의 동시에 두 번 불려도 한 번만 낸다
   let crowd = null; // 관중석 소리 {source, gain, level}
+  const chant = createChant(() => ctx, () => master, samples);
 
   function render(name) {
     if (buffers[name]) return buffers[name];
@@ -1035,6 +1090,7 @@ function createSound() {
     const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!Ctx) return;
     ctx = new Ctx({ latencyHint: "interactive" });
+    ctx.addEventListener("statechange", () => ctx.state === "running" ? chant.resume() : chant.hush()); // 소리가 끊겼다 돌아오면 남은 외침부터
     // 연타 소리가 겹쳐도 귀가 아프지 않게 눌러 주는 장치
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -15;
@@ -1088,7 +1144,7 @@ function createSound() {
     const gain = ctx.createGain();
     source.buffer = samples.get(name) ?? render(name);
     source.playbackRate.value = isTap ? 0.9 + k * 0.38 + rand(-0.045, 0.045) : name === "heave" ? rand(0.96, 1.05) : 1;
-    gain.gain.value = (samples.level(name) ?? LEVEL[name]) * (isTap ? 0.72 + k * 0.38 : 1);
+    gain.gain.value = (samples.level(name) ?? LEVEL[name]) * (isTap ? (0.72 + k * 0.38) * (chant.singing ? UNDER_VOICE : 1) : 1);
     source.connect(gain).connect(master);
     voices.add(source);
     if (isTap) taps++;
@@ -1140,7 +1196,11 @@ function createSound() {
     for (const type of ["pointerup", "touchend", "keydown", "click"]) {
       document.addEventListener(type, () => (!ctx || ctx.state !== "running") && unlock(), { capture: true, passive: true });
     }
-    document.addEventListener("visibilitychange", () => !document.hidden && wakeUp());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return chant.hush();
+      wakeUp();
+      chant.resume();
+    });
   }
 
   const bgm = createMusic(() => ctx);
@@ -1152,10 +1212,19 @@ function createSound() {
     /** 그 게임의 녹음 소리와 곡을 미리 받는다. 여러 번 불러도 된다. */
     prepare(game) {
       bgm.prepare(game);
-      return samples.prepare(game);
+      const ready = samples.prepare(game);
+      if (game === "flower") ready.then(chant.resume);
+      return ready;
     },
     /** 배경음악: 매 프레임 지금 나와야 할 곡과 지점(초)을 알려 준다. null이면 끈다. */
-    music: (name, seconds) => bgm.set(name, seconds, muted),
+    music(name, seconds, { fastFrom } = {}) {
+      bgm.under(chant.singing ? UNDER_VOICE : 1);
+      bgm.set(name, seconds, muted, fastFrom);
+    },
+    /** 음악을 확 줄이거나(true) 되돌린다(false). */
+    musicDuck: (on) => bgm.duck(Boolean(on)),
+    /** 술래의 외침 {say, left, style}. null이면 멈춘다. */
+    chant: (call) => chant.call(call),
     musicReady: bgm.ready,
     get musicPlaying() { return bgm.playing; },
     get muted() {

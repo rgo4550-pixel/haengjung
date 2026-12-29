@@ -1,23 +1,11 @@
 // 달리기왕 한 게임의 진행: 대기 → 3,2,1 → 달리기 → 시상식 → 순위표.
 // main.js(껍데기)가 매 프레임 frame()을, 버튼을 누를 때 onTap()을 부른다.
 import { TRACK_M, MAX_PLAYERS } from "../config.js";
+import { createCeremony } from "./ceremony.js";
 import { createInterpolator } from "../net/interp.js";
 import { createRunner, tap, advance, speedRatio, rank } from "../physics.js";
 
 const SAVE_KEY = "hj-run";
-// 시상식 진행표: 모두 같은 서버 시각을 기준으로 움직여 휴대폰마다 동시에 보인다
-const CEREMONY = [
-  { at: 0, stage: 0 },
-  { at: 1400, drum: true }, // 북소리는 1.6초 뒤에 '쾅' 하고 끝난다
-  { at: 3000, stage: 1 },
-  { at: 5900, drum: true },
-  { at: 7500, stage: 2 },
-  { at: 10900, drum: true },
-  { at: 12500, stage: 3 },
-  { at: 19000, stage: 4 }, // 순위표
-];
-const FANFARE_AT = CEREMONY.find((c) => c.stage === 3).at, FANFARE_MS = 11900;
-
 export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby }) {
   const xs = new Float32Array(MAX_PLAYERS).fill(-1);
   const vs = new Float32Array(MAX_PLAYERS);
@@ -29,7 +17,12 @@ export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby 
   let view = ""; // 지금 보여 주는 화면(같은 화면을 두 번 그리지 않게)
   let runner = createRunner(), goPerf = 0, running = false;
   let interp = createInterpolator();
-  let lastCount = -1, lastStep = -1, lastSave = 0;
+  let lastCount = -1, lastSave = 0;
+  const ceremony = createCeremony({
+    ui, fx, scene, sound, net, me,
+    open: () => { show("ceremony" + state.round); scene.setMode("podium"); },
+    results: (list) => ui.showResults(list, me.idx, scene.colorOf),
+  });
 
   const raceTime = (perf) => perf - goPerf;
   const syncClock = () => { goPerf = performance.now() + state.startAt - net.serverNow(); };
@@ -61,7 +54,8 @@ export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby 
     finish.clear();
     xs.fill(-1); vs.fill(0);
     interp = createInterpolator();
-    lastCount = -1; lastStep = -1; ranking = null;
+    lastCount = -1; ranking = null;
+    ceremony.reset();
     calm();
   }
 
@@ -144,30 +138,6 @@ export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby 
     ui.updateRace(hud);
   }
 
-  function ceremonyFrame() {
-    if (!ranking) return;
-    const t = net.serverNow() - state.ceremonyAt;
-    let step = 0;
-    while (step + 1 < CEREMONY.length && t >= CEREMONY[step + 1].at) step++;
-    if (step === lastStep) return;
-    const joinedLate = lastStep === -1 && step > 0; // 중간에 들어온 사람은 소리 없이 따라잡는다
-    lastStep = step;
-    if (show("ceremony" + state.round)) scene.setMode("podium");
-    if (CEREMONY[step].drum && !joinedLate) {
-      const place = 3 - CEREMONY[step + 1].stage;
-      if (ranking[place]) sound.play("drum");
-      return;
-    }
-    let stage = 0;
-    for (let i = 0; i <= step; i++) stage = CEREMONY[i].stage ?? stage;
-    const top3 = ranking.slice(0, 3);
-    scene.showPodium(top3, Math.min(stage, 3));
-    if (stage === 4) { ui.showResults(ranking, me.idx, scene.colorOf); return; }
-    const entry = (stage && ranking[3 - stage]) || null;
-    ui.showCeremony(stage, entry, { me: !!entry && entry.idx === me.idx });
-    if (entry && !joinedLate) { if (stage < 3) sound.play("finish"); else if (!sound.musicReady("victory")) sound.play("fanfare"); fx.confetti(); }
-  }
-
   function musicFrame(now) {
     let crowd = 0;
     if (state?.phase === "racing") {
@@ -179,11 +149,7 @@ export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby 
       if (t > -3200) return sound.music(null); // 3, 2, 1은 조용한 가운데
     } else {
       sound.ambience(0);
-      if (state?.phase === "ceremony") {
-        const t = net.serverNow() - state.ceremonyAt - FANFARE_AT;
-        if (t < 0) return sound.music(null); // 북소리만
-        if (t < FANFARE_MS) return sound.music("victory", t / 1000);
-      }
+      if (state?.phase === "ceremony" && ceremony.music(state.ceremonyAt)) return;
     }
     sound.music("lobby", net.serverNow() / 1000);
   }
@@ -212,11 +178,11 @@ export function createRun({ ui, fx, scene, sound, button, net, me, fit, toLobby 
     world,
     kind: "run", // 버튼 효과와 소리의 종류
     get inLobby() { return state?.phase === "lobby"; },
-    get covered() { return view.startsWith("ceremony") && lastStep === CEREMONY.length - 1; }, // 순위표가 화면을 덮으면 3D는 쉰다
+    get covered() { return view.startsWith("ceremony") && ceremony.done; }, // 순위표가 화면을 덮으면 3D는 쉰다
     frame(now) {
       musicFrame(now);
       if (state?.phase === "racing") raceFrame(now);
-      else if (state?.phase === "ceremony") ceremonyFrame();
+      else if (state?.phase === "ceremony") ceremony.frame(state.ceremonyAt, ranking);
       else for (const idx of roster.keys()) xs[idx] = 0;
     },
     /** 받아들인 연타면 세기(0..1), 아니면 null */

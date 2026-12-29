@@ -397,5 +397,41 @@ export function createResults({ open, onLeave }) {
       onLeave(() => watcher.disconnect());
     }
   }
-  return { showRunResults, showTugResults };
+  // ---------- 무궁화 꽃이 피었습니다 ----------
+  function showFlowerResults({ ranking, myIdx }) {
+    const far = (p) => (Number.isFinite(p.finishMs) ? seconds(p.finishMs) : `${Math.max(0, Math.floor(p.x))}m`);
+    const hits = (p) => (p.caught ? `${p.caught}번 걸림` : "안 걸림");
+    const people = ranking.map((p) => ({ idx: p.idx, name: p.name, text: far(p), sub: hits(p) }));
+    const top = section("sky", "최종 결과", WAITING);
+    top.append(el("i", "fin-rays"), podium(people), confetti());
+    // 얼음왕: 한 번도 안 걸린 사람 중 가장 앞선 사람
+    const king = ranking.find((p) => !p.caught);
+    if (king) {
+      const card = el("div", `fin-ice${king.idx === myIdx ? " mine" : ""}`), words = el("div");
+      words.append(sign("h3", "얼음왕", { tone: "cool", size: "small" }), el("strong", "", king.name), el("span", "", "한 번도 안 걸렸어요"));
+      card.append(body(king.idx), words);
+      top.append(card);
+    }
+    const rest = section("field");
+    const { list, mine } = rankRows(people, 3, myIdx);
+    if (people.length > 3) rest.append(list);
+    const home = ranking.filter((p) => Number.isFinite(p.finishMs)).length;
+    rest.append(el("p", "fin-end", `${ranking.length}명 중 ${home}명이 도착했어요`));
+
+    const at = ranking.findIndex((p) => p.idx === myIdx);
+    const story = () => {
+      const me = ranking[at];
+      if (me === king) return "오늘의 얼음왕!";
+      if (!at) return "술래도 못 말린 1등!";
+      return me.caught ? `${me.caught}번 걸렸어요` : "한 번도 안 걸렸어요";
+    };
+    frame([{ node: top }, { node: rest }], at < 0 ? null : (goTo) => {
+      const strip = el("div", "fin-strip run");
+      const card = mineButton("", face(myIdx), story(), ranking[at].name, `${at + 1}등`, () => goTo(mine ?? top, Boolean(mine)));
+      card.append(el("span", "fin-mine-time", people[at].text));
+      strip.append(card);
+      return strip;
+    });
+  }
+  return { showRunResults, showTugResults, showFlowerResults };
 }

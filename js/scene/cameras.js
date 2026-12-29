@@ -48,8 +48,9 @@ export class Director {
     let rate = 4;
     if (this.mode === "title") this.title();
     else if (this.mode === "lobby") this.lobby();
-    else if (this.mode === "podium") rate = this.podium();
+    else if (this.mode === "podium") rate = this.flower?.podium(this) ?? this.podium(); // 무궁화 꽃이 피었습니다는 술래까지 담는다
     else if (this.tug && this.mode.startsWith("tug")) rate = this.tug.aim(this, dt); // tug-camera.js
+    else if (this.flower && this.mode.startsWith("flower")) rate = this.flower.aim(this, dt); // flower-camera.js
     else {
       const me = this.ch.myIdx, mine = me >= 0 && this.ch.has(me), done = mine && this.ch.order[me] >= 0;
       if (done && (this.mode === "race" || (this.celebrate && this.t < 7.5))) {
