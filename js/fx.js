@@ -323,7 +323,7 @@ export function createTapButton(host, { onTap, label: firstLabel = "달려!" }) 
     press(e.pointerId, e.timeStamp, e.clientX, e.clientY);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) on(pad, type, (e) => release(e.pointerId));
-  on(window, "blur", releaseAll);
+  on(window, "blur", () => { releaseAll(); keys.clear(); });
   on(document, "visibilitychange", releaseAll);
 
   // 확대, 스크롤, 길게 누르기 메뉴, 글자 선택 막기 (iOS 사파리 포함)
@@ -332,17 +332,29 @@ export function createTapButton(host, { onTap, label: firstLabel = "달려!" }) 
   }
 
   // PC: 스페이스/엔터. 다른 입력칸이나 버튼을 쓰는 중이면 넘긴다
+  // 꾹 누르고 있으면 한 번만 센다. repeat 표시 없이 눌림을 되풀이해 보내는 기기도 있고,
+  // 사람은 낼 수 없는 간격으로 가짜 '뗌, 눌림'을 짝지어 보내는 기기도 있어 둘 다 거른다
+  const KEY_GAP_MS = 20;
+  const keys = new Map(); // 키 → 뗀 시각. 아직 누르고 있으면 Infinity
   const isTapKey = (e) => e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter";
   on(window, "keydown", (e) => {
-    if (!isTapKey(e) || !pad.getClientRects().length) return;
+    if (!isTapKey(e)) return;
+    const freed = keys.get(e.code) ?? -Infinity;
+    keys.set(e.code, Infinity);
+    const auto = e.repeat || e.timeStamp - freed < KEY_GAP_MS;
+    if (!pad.getClientRects().length) return;
     if (e.target !== pad && e.target.closest?.("input,textarea,select,button,a,dialog,[role=dialog]")) return;
     if (!enabled && e.target !== pad) return;
     e.preventDefault();
-    if (e.repeat) return;
+    if (auto) return;
     const r = cap.getBoundingClientRect();
     press(e.code, e.timeStamp, r.left + r.width / 2, r.top + r.height / 2);
   });
-  on(window, "keyup", (e) => isTapKey(e) && release(e.code));
+  on(window, "keyup", (e) => {
+    if (!isTapKey(e)) return;
+    keys.set(e.code, e.timeStamp);
+    release(e.code);
+  });
 
   const observer = new ResizeObserver(layout);
   observer.observe(host);
